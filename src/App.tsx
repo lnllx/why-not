@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import {
   Flame, MapPin, CalendarDays, MessageCircle, UserRound,
   X, Send, Sparkles, Plus, Search, Users, LocateFixed,
-  Loader2, Navigation
+  Navigation, Loader2
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
@@ -31,14 +31,6 @@ type Place = {
   kind: string;
 };
 
-type OSMElement = {
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: { lat: number; lon: number };
-  tags?: Record<string, string>;
-};
-
 type Listing = {
   id: number;
   person: Person;
@@ -48,23 +40,40 @@ type Listing = {
   count: number;
 };
 
+type OSMElement = {
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+};
+
 const people: Person[] = [
   {
-    id: 1, name: 'Luna', age: 24, city: 'Cannes',
+    id: 1,
+    name: 'Luna',
+    age: 24,
+    city: 'Cannes',
     status: 'Disponible maintenant',
     text: 'Un verre, de la musique et de nouvelles rencontres ✨',
     photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800',
     color: 'pink'
   },
   {
-    id: 2, name: 'Maya', age: 26, city: 'Cannes',
+    id: 2,
+    name: 'Maya',
+    age: 26,
+    city: 'Cannes',
     status: 'Envie de sortir',
     text: 'On profite de la soirée ? 💃',
     photo: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=800',
     color: 'orange'
   },
   {
-    id: 3, name: 'Chloé', age: 25, city: 'Cannes',
+    id: 3,
+    name: 'Chloé',
+    age: 25,
+    city: 'Cannes',
     status: 'Disponible ce soir',
     text: 'Toujours partante pour une nouvelle aventure 🌴',
     photo: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=800',
@@ -74,38 +83,87 @@ const people: Person[] = [
 
 const demoPlaces: Place[] = [
   {
-    id: 1, name: 'The Barrel', address: 'Carré d’Or, Cannes',
-    emoji: '🍸', people: 2, coords: [7.0236, 43.5527],
-    announcement: 'On cherche du monde pour un verre !',
-    kind: 'BAR'
+    id: 1,
+    name: 'The Barrel',
+    address: 'Carré d’Or, Cannes',
+    emoji: '🍸',
+    people: 1,
+    coords: [7.0236, 43.5527],
+    announcement: 'Je cherche du monde pour un verre !',
+    kind: 'Bars'
   },
   {
-    id: 2, name: 'Morrison’s', address: 'Centre-ville, Cannes',
-    emoji: '🍻', people: 3, coords: [7.0198, 43.5535],
-    announcement: 'On cherche des joueurs pour le billard.',
-    kind: 'PUB'
+    id: 2,
+    name: 'Morrison’s',
+    address: 'Centre-ville, Cannes',
+    emoji: '🍻',
+    people: 2,
+    coords: [7.0198, 43.5535],
+    announcement: 'On cherche du monde pour le billard.',
+    kind: 'Bars'
   },
   {
-    id: 3, name: 'La Môme', address: 'Rue Florian, Cannes',
-    emoji: '🥂', people: 2, coords: [7.0261, 43.5514],
+    id: 3,
+    name: 'La Môme',
+    address: 'Rue Florian, Cannes',
+    emoji: '🥂',
+    people: 1,
+    coords: [7.0261, 43.5514],
     announcement: 'Envie de faire de nouvelles rencontres.',
-    kind: 'RESTAURANT'
+    kind: 'Restaurants'
+  },
+  {
+    id: 4,
+    name: 'Bowling de Cannes',
+    address: 'Cannes',
+    emoji: '🎳',
+    people: 3,
+    coords: [7.0125, 43.5652],
+    announcement: 'Il nous manque deux personnes !',
+    kind: 'Loisirs'
+  },
+  {
+    id: 5,
+    name: 'Plage 3.14',
+    address: 'Croisette, Cannes',
+    emoji: '🌊',
+    people: 1,
+    coords: [7.0345, 43.5504],
+    announcement: 'Petit moment plage ?',
+    kind: 'Nature'
   }
 ];
 
 const demoListings: Listing[] = [
   {
-    id: 1, person: people[0], place: demoPlaces[0],
-    message: 'Je cherche du monde pour un verre 🍸', count: 1
+    id: 1,
+    person: people[0],
+    place: demoPlaces[0],
+    message: 'Je cherche du monde pour un verre 🍸',
+    count: 1
   },
   {
-    id: 2, person: people[1], place: demoPlaces[1],
+    id: 2,
+    person: people[1],
+    place: demoPlaces[1],
     message: 'On cherche du monde pour le billard !',
-    count: 2, group: true
+    count: 2,
+    group: true
   },
   {
-    id: 3, person: people[2], place: demoPlaces[2],
-    message: 'Envie de faire connaissance ✨', count: 1
+    id: 3,
+    person: people[2],
+    place: demoPlaces[2],
+    message: 'Envie de faire connaissance ✨',
+    count: 1
+  },
+  {
+    id: 4,
+    person: people[0],
+    place: demoPlaces[3],
+    message: 'Qui est partant pour une partie ?',
+    count: 3,
+    group: true
   }
 ];
 
@@ -131,32 +189,44 @@ const categories = [
 ];
 
 function getCategory(tags: Record<string, string>) {
-  const values = Object.values(tags).map(v => v.toLowerCase());
+  const values = Object.values(tags).map(value => value.toLowerCase());
 
-  if (['bar', 'pub', 'nightclub'].some(v => values.includes(v))) return 'Bars';
-  if (['restaurant', 'fast_food', 'cafe', 'food_court'].some(v => values.includes(v))) return 'Restaurants';
+  if (['bar', 'pub', 'nightclub'].some(value => values.includes(value))) return 'Bars';
+
+  if (
+    ['restaurant', 'fast_food', 'cafe', 'food_court']
+      .some(value => values.includes(value))
+  ) return 'Restaurants';
+
   if (tags.shop) return 'Commerces';
-  if (['park', 'beach', 'garden'].some(v => values.includes(v))) return 'Nature';
+
+  if (
+    ['park', 'beach', 'garden']
+      .some(value => values.includes(value))
+  ) return 'Nature';
+
   if (tags.leisure || tags.sport || tags.amenity === 'cinema') return 'Loisirs';
+
   if (tags.tourism || tags.historic || tags.amenity === 'museum') return 'Tourisme';
-  return 'Autres';
+
+  return 'Tout';
 }
 
 function getEmoji(tags: Record<string, string>) {
-  const values = Object.values(tags).map(v => v.toLowerCase());
-
-  if (['bar', 'pub', 'nightclub'].some(v => values.includes(v))) return '🍸';
-  if (['restaurant', 'fast_food', 'food_court'].some(v => values.includes(v))) return '🍽️';
+  if (tags.amenity === 'bar' || tags.amenity === 'pub') return '🍸';
+  if (tags.amenity === 'restaurant') return '🍽️';
   if (tags.amenity === 'cafe') return '☕';
   if (tags.shop) return '🛍️';
-  if (tags.natural === 'beach' || tags.leisure === 'beach_resort') return '🏖️';
-  if (tags.leisure === 'park' || tags.leisure === 'garden') return '🌳';
+  if (tags.leisure === 'park') return '🌳';
   if (tags.amenity === 'cinema') return '🎬';
   if (tags.sport === 'bowling') return '🎳';
   if (tags.tourism || tags.historic) return '🏛️';
   if (tags.leisure) return '🎯';
-  if (tags.tourism === 'hotel') return '🏨';
   return '📍';
+}
+
+function getName(tags: Record<string, string>) {
+  return tags.name || tags.brand || tags.operator || 'Lieu sans nom';
 }
 
 function getAddress(tags: Record<string, string>) {
@@ -173,34 +243,7 @@ function getAddress(tags: Record<string, string>) {
     'Adresse non renseignée';
 }
 
-function getName(tags: Record<string, string>) {
-  return tags.name || tags.brand || tags.operator || 'Lieu sans nom';
-}
-
-function getQuery(bounds: maplibregl.LngLatBounds) {
-  const box = [
-    bounds.getSouth(),
-    bounds.getWest(),
-    bounds.getNorth(),
-    bounds.getEast()
-  ].join(',');
-
-  return `
-    [out:json][timeout:35];
-    (
-      nwr["name"]["amenity"](${box});
-      nwr["name"]["shop"](${box});
-      nwr["name"]["leisure"](${box});
-      nwr["name"]["tourism"](${box});
-      nwr["name"]["historic"](${box});
-      nwr["name"]["sport"](${box});
-      nwr["name"]["craft"](${box});
-    );
-    out center tags;
-  `;
-}
-
-function toPlaces(elements: OSMElement[]): Place[] {
+function convertOSM(elements: OSMElement[]): Place[] {
   return elements
     .map(item => {
       const tags = item.tags || {};
@@ -224,6 +267,29 @@ function toPlaces(elements: OSMElement[]): Place[] {
     .filter(place => place.name !== 'Lieu sans nom');
 }
 
+function buildQuery(bounds: maplibregl.LngLatBounds) {
+  const box = [
+    bounds.getSouth(),
+    bounds.getWest(),
+    bounds.getNorth(),
+    bounds.getEast()
+  ].join(',');
+
+  return `
+    [out:json][timeout:35];
+    (
+      nwr["name"]["amenity"](${box});
+      nwr["name"]["shop"](${box});
+      nwr["name"]["leisure"](${box});
+      nwr["name"]["tourism"](${box});
+      nwr["name"]["historic"](${box});
+      nwr["name"]["sport"](${box});
+      nwr["name"]["craft"](${box});
+    );
+    out center tags;
+  `;
+}
+
 export default function App() {
   const [tab, setTab] = useState('Découvrir');
   const [person, setPerson] = useState<Person | null>(null);
@@ -232,12 +298,14 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [toast, setToast] = useState('');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('Tout');
   const [activeCategory, setActiveCategory] = useState('Tout');
   const [showCreate, setShowCreate] = useState(false);
   const [osmPlaces, setOsmPlaces] = useState<Place[]>([]);
   const [loadingPlaces, setLoadingPlaces] = useState(false);
-  const [mapMessage, setMapMessage] = useState('Zoome sur une ville pour découvrir les établissements.');
+  const [mapMessage, setMapMessage] = useState(
+    'Zoome sur une ville pour découvrir les établissements.'
+  );
+  const [mapReady, setMapReady] = useState(false);
 
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -279,7 +347,7 @@ export default function App() {
     setLoadingPlaces(true);
     setMapMessage('Recherche des établissements…');
 
-    const query = getQuery(bounds);
+    const query = buildQuery(bounds);
     const servers = [
       'https://overpass-api.de/api/interpreter',
       'https://overpass.kumi.systems/api/interpreter',
@@ -290,10 +358,10 @@ export default function App() {
     let lastError = 'Les serveurs de données sont momentanément indisponibles.';
 
     for (const server of servers) {
-      try {
-        const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 45000);
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 45000);
 
+      try {
         const response = await fetch(server, {
           method: 'POST',
           headers: {
@@ -302,8 +370,6 @@ export default function App() {
           body: `data=${encodeURIComponent(query)}`,
           signal: controller.signal
         });
-
-        window.clearTimeout(timeout);
 
         const body = await response.text();
 
@@ -335,6 +401,8 @@ export default function App() {
         break;
       } catch {
         lastError = 'Impossible de joindre le serveur cartographique.';
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
 
@@ -346,17 +414,18 @@ export default function App() {
       return;
     }
 
-    const places = toPlaces(elements);
-
+    const places = convertOSM(elements);
     setOsmPlaces(places);
     setLoadingPlaces(false);
+
     setMapMessage(
-      places.length
+      places.length > 0
         ? `${places.length} établissements trouvés dans cette zone.`
         : 'Aucun établissement nommé trouvé dans cette zone. Essaie un autre quartier.'
     );
   };
 
+  // Création et destruction de la carte
   useEffect(() => {
     if (tab !== 'Carte' || !mapContainer.current || map.current) return;
 
@@ -378,8 +447,8 @@ export default function App() {
           source: 'osm'
         }]
       },
-      center: [2.35, 46.6],
-      zoom: 5.5,
+      center: [7.023, 43.553],
+      zoom: 14,
       minZoom: 4,
       maxZoom: 19
     });
@@ -392,27 +461,44 @@ export default function App() {
     );
 
     instance.on('load', () => {
+      setMapReady(true);
       loadPlaces(instance);
     });
 
     instance.on('moveend', () => {
-      if (timer.current) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => loadPlaces(instance), 900);
+      if (timer.current !== null) {
+        window.clearTimeout(timer.current);
+      }
+
+      timer.current = window.setTimeout(() => {
+        loadPlaces(instance);
+      }, 900);
     });
 
     return () => {
-      if (timer.current) window.clearTimeout(timer.current);
+      requestId.current++;
+
+      if (timer.current !== null) {
+        window.clearTimeout(timer.current);
+      }
+
       placeMarkers.current.forEach(marker => marker.remove());
       personMarkers.current.forEach(marker => marker.remove());
+
+      placeMarkers.current = [];
+      personMarkers.current = [];
+
       instance.remove();
       map.current = null;
-      requestId.current++;
+      setMapReady(false);
     };
   }, [tab]);
 
+  // Épingles des établissements
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !instance.isStyleLoaded()) return;
+
+    if (!mapReady || tab !== 'Carte' || !instance) return;
 
     placeMarkers.current.forEach(marker => marker.remove());
     placeMarkers.current = [];
@@ -428,7 +514,9 @@ export default function App() {
       return matchesSearch && matchesCategory;
     });
 
-    visible.forEach(place => {
+    const allPlaces = [...demoPlaces, ...visible];
+
+    allPlaces.forEach(place => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'map-place-pin';
@@ -444,17 +532,22 @@ export default function App() {
       el.append(emoji, name);
       el.addEventListener('click', () => setSelectedPlace(place));
 
-      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+      const marker = new maplibregl.Marker({
+        element: el,
+        anchor: 'bottom'
+      })
         .setLngLat(place.coords)
         .addTo(instance);
 
       placeMarkers.current.push(marker);
     });
-  }, [osmPlaces, search, activeCategory, tab]);
+  }, [mapReady, osmPlaces, search, activeCategory, tab]);
 
+  // Bulles sociales des profils de démonstration
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !instance.isStyleLoaded()) return;
+
+    if (!mapReady || tab !== 'Carte' || !instance) return;
 
     personMarkers.current.forEach(marker => marker.remove());
     personMarkers.current = [];
@@ -462,33 +555,43 @@ export default function App() {
     demoListings.forEach((listing, index) => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = listing.group ? 'map-person-pin map-group-pin' : 'map-person-pin';
+      el.className = listing.group
+        ? 'map-person-pin map-group-pin'
+        : 'map-person-pin';
 
       const avatar = document.createElement('img');
       avatar.src = listing.person.photo;
-      avatar.alt = `Profil de ${listing.person.name}`;
+      avatar.alt = `Profil de démonstration de ${listing.person.name}`;
 
       const info = document.createElement('span');
       info.className = 'map-person-info';
 
       const name = document.createElement('strong');
-      name.textContent = listing.person.name;
+      name.textContent = listing.group
+        ? `${listing.person.name} + ${listing.count}`
+        : listing.person.name;
 
       const status = document.createElement('small');
-      status.textContent = 'Démo';
+      status.textContent = 'Profil démo · Disponible';
 
       info.append(name, status);
       el.append(avatar, info);
+
       el.addEventListener('click', () => openListing(listing));
 
       const offsets: [number, number][] = [
         [0.00025, 0.00015],
         [-0.0003, 0.0002],
-        [0.00025, -0.0002]
+        [0.00025, -0.0002],
+        [-0.00025, -0.0002]
       ];
 
       const offset = offsets[index % offsets.length];
-      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+
+      const marker = new maplibregl.Marker({
+        element: el,
+        anchor: 'bottom'
+      })
         .setLngLat([
           listing.place.coords[0] + offset[0],
           listing.place.coords[1] + offset[1]
@@ -497,15 +600,17 @@ export default function App() {
 
       personMarkers.current.push(marker);
     });
-  }, [tab]);
+  }, [mapReady, tab]);
 
-  const filteredPlaces = osmPlaces.filter(place => {
+  const filteredPlaces = [...demoPlaces, ...osmPlaces].filter(place => {
     const matchesSearch =
       place.name.toLowerCase().includes(search.toLowerCase()) ||
       place.address.toLowerCase().includes(search.toLowerCase());
 
-    return matchesSearch &&
-      (activeCategory === 'Tout' || place.kind === activeCategory);
+    const matchesCategory =
+      activeCategory === 'Tout' || place.kind === activeCategory;
+
+    return matchesSearch && matchesCategory;
   });
 
   const nav = [
@@ -521,13 +626,16 @@ export default function App() {
         <div className="logo">WHY NOT<span>♥</span></div>
         <div className="header-actions">
           <button onClick={() => notify('Notifications bientôt disponibles')}>♧</button>
-          <button onClick={() => notify('Profil bientôt disponible')}><UserRound /></button>
+          <button onClick={() => notify('Profil bientôt disponible')}>
+            <UserRound />
+          </button>
         </div>
       </header>
 
       <nav className="tabs">
         {nav.map(item => {
           const Icon = item.icon;
+
           return (
             <button
               key={item.name}
@@ -544,7 +652,9 @@ export default function App() {
       {tab === 'Découvrir' && (
         <section className="discover">
           <div className="welcome">
-            <span className="eyebrow"><Sparkles size={14} /> TON PROCHAIN SOUVENIR COMMENCE ICI</span>
+            <span className="eyebrow">
+              <Sparkles size={14} /> TON PROCHAIN SOUVENIR COMMENCE ICI
+            </span>
             <h1>Et si on<br /><em>sortait ?</em></h1>
             <p>Des gens, des lieux, des rencontres. La soirée t'appartient.</p>
           </div>
@@ -568,11 +678,14 @@ export default function App() {
                 }}>
                   <img src={p.photo} alt={`Portrait de ${p.name}`} />
                 </button>
+
                 <div className="photo-sticker">✨</div>
+
                 <div className="person-overlay">
                   <span className="person-status">● {p.status}</span>
                   <h3>{p.name}, {p.age} <span>✓</span></h3>
                   <p>{p.city} · {p.text}</p>
+
                   <div className="person-actions">
                     <button className="nope" onClick={() => notify('On passe au profil suivant !')}>✕</button>
                     <button className="star" onClick={() => notify('Profil ajouté aux favoris ⭐')}>★</button>
@@ -590,6 +703,7 @@ export default function App() {
               <p>Explore les lieux autour de toi et découvre ta ville.</p>
               <button onClick={() => setTab('Carte')}>Voir la carte <span>→</span></button>
             </div>
+
             <div className="promo-art">
               <span className="bubble b1">🍸</span>
               <span className="bubble b2">🍽️</span>
@@ -618,10 +732,14 @@ export default function App() {
             <Search size={18} />
             <input
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={event => setSearch(event.target.value)}
               placeholder="Rechercher un établissement..."
             />
-            {search && <button onClick={() => setSearch('')}><X size={16} /></button>}
+            {search && (
+              <button onClick={() => setSearch('')}>
+                <X size={16} />
+              </button>
+            )}
           </div>
 
           <div className="map-filter-row">
@@ -643,14 +761,19 @@ export default function App() {
 
           <div className="map-frame">
             <div ref={mapContainer} className="map-container" />
+
             <button className="map-locate" onClick={() => {
               if (!navigator.geolocation) {
                 notify('Géolocalisation indisponible');
                 return;
               }
+
               navigator.geolocation.getCurrentPosition(
-                pos => map.current?.flyTo({
-                  center: [pos.coords.longitude, pos.coords.latitude],
+                position => map.current?.flyTo({
+                  center: [
+                    position.coords.longitude,
+                    position.coords.latitude
+                  ],
                   zoom: 15
                 }),
                 () => notify('Position non accessible. Vérifie les autorisations.')
@@ -667,17 +790,37 @@ export default function App() {
 
           {selectedPlace && (
             <div className="selected-announcement">
-              <button className="close-modal" onClick={() => setSelectedPlace(null)}><X size={18} /></button>
-              <span className="eyebrow">📍 ÉTABLISSEMENT OPENSTREETMAP</span>
+              <button className="close-modal" onClick={() => setSelectedPlace(null)}>
+                <X size={18} />
+              </button>
+
+              <span className="eyebrow">📍 ÉTABLISSEMENT</span>
               <h3>{selectedPlace.emoji} {selectedPlace.name}</h3>
               <p>{selectedPlace.address}</p>
               <small>{selectedPlace.kind}</small>
-              <button className="send-message" onClick={() => map.current?.flyTo({
-                center: selectedPlace.coords,
-                zoom: 17
-              })}>
-                <Navigation size={16} /> Voir sur la carte
-              </button>
+
+              <h3>Personnes sur WHY NOT</h3>
+
+              {demoListings
+                .filter(listing => listing.place.id === selectedPlace.id)
+                .map(listing => (
+                  <button
+                    className="listing-card"
+                    key={listing.id}
+                    onClick={() => openListing(listing)}
+                  >
+                    <img src={listing.person.photo} alt="" />
+                    <div className="listing-copy">
+                      <strong>{listing.person.name}</strong>
+                      <span>{listing.message}</span>
+                      <small>Profil de démonstration</small>
+                    </div>
+                  </button>
+                ))}
+
+              {!demoListings.some(listing => listing.place.id === selectedPlace.id) && (
+                <p>Aucun profil de démonstration associé à ce lieu.</p>
+              )}
             </div>
           )}
 
@@ -690,11 +833,18 @@ export default function App() {
               <span className="online">● OSM</span>
             </div>
 
-            {filteredPlaces.slice(0, 30).map(place => (
-              <button className="listing-card" key={place.id} onClick={() => {
-                setSelectedPlace(place);
-                map.current?.flyTo({ center: place.coords, zoom: 17 });
-              }}>
+            {filteredPlaces.slice(0, 40).map(place => (
+              <button
+                className="listing-card"
+                key={`${place.id}-${place.name}`}
+                onClick={() => {
+                  setSelectedPlace(place);
+                  map.current?.flyTo({
+                    center: place.coords,
+                    zoom: 17
+                  });
+                }}
+              >
                 <span className="place-list-emoji">{place.emoji}</span>
                 <div className="listing-copy">
                   <span className="listing-place">{place.kind}</span>
@@ -705,15 +855,18 @@ export default function App() {
               </button>
             ))}
 
-            {!loadingPlaces && filteredPlaces.length === 0 && (
-              <p className="no-results">{mapMessage}</p>
+            {filteredPlaces.length === 0 && (
+              <p className="no-results">Aucun lieu dans cette recherche.</p>
             )}
           </div>
 
           <button className="big-create" onClick={() => setShowCreate(true)}>
             <Plus /> Créer une annonce
           </button>
-          <p className="osm-credit">Données cartographiques © OpenStreetMap contributors</p>
+
+          <p className="osm-credit">
+            Données cartographiques © OpenStreetMap contributors
+          </p>
         </section>
       )}
 
@@ -721,6 +874,7 @@ export default function App() {
         <section className="other-page">
           <span className="eyebrow">🎉 LES PLANS DU MOMENT</span>
           <h1>On fait<br /><em>quoi ce soir ?</em></h1>
+
           <div className="event-card">
             <div className="event-emoji">🍹</div>
             <span>AFTERWORK · DÉMO</span>
@@ -728,6 +882,7 @@ export default function App() {
             <p>Retrouve des personnes qui ont envie de partager un moment.</p>
             <button onClick={() => notify('Événement de démonstration')}>Découvrir →</button>
           </div>
+
           <div className="event-card orange-event">
             <div className="event-emoji">🎳</div>
             <span>ACTIVITÉ · DÉMO</span>
@@ -735,6 +890,7 @@ export default function App() {
             <p>Une partie, des rires, et pourquoi pas de nouveaux amis.</p>
             <button onClick={() => notify('Événement de démonstration')}>Découvrir →</button>
           </div>
+
           <button className="big-create" onClick={() => setShowCreate(true)}>
             <Plus /> Proposer une sortie
           </button>
@@ -745,6 +901,7 @@ export default function App() {
         <section className="other-page">
           <span className="eyebrow">💌 LES PREMIERS MOTS</span>
           <h1>Ça commence<br /><em>par un hello.</em></h1>
+
           <div className="empty-messages">
             <div>💬</div>
             <h2>Ta prochaine rencontre est peut-être ici.</h2>
@@ -754,49 +911,67 @@ export default function App() {
         </section>
       )}
 
-      <footer className="bottom-note">WHY NOT · CE SOIR, TOUT PEUT ARRIVER.</footer>
+      <footer className="bottom-note">
+        WHY NOT · CE SOIR, TOUT PEUT ARRIVER.
+      </footer>
 
       {person && (
         <div className="modal-backdrop" onClick={() => {
           setPerson(null);
           setSelectedListing(null);
         }}>
-          <div className="person-modal" onClick={e => e.stopPropagation()}>
+          <div className="person-modal" onClick={event => event.stopPropagation()}>
             <button className="close-modal" onClick={() => {
               setPerson(null);
               setSelectedListing(null);
-            }}><X /></button>
+            }}>
+              <X />
+            </button>
+
             <img className="modal-photo" src={person.photo} alt="" />
+
             <div className="modal-body">
               <span className="eyebrow">✨ PROFIL DE DÉMONSTRATION</span>
               <h2>{person.name}, {person.age}</h2>
               <span className="modal-status">● {person.status}</span>
               <p>{person.text}</p>
+
               {selectedListing && (
                 <div className="selected-announcement">
                   <strong>{selectedListing.place.emoji} {selectedListing.place.name}</strong>
                   <p>{selectedListing.message}</p>
                   <small>{selectedListing.place.address}</small>
                   {selectedListing.group && (
-                    <span className="group-badge"><Users size={13} /> Groupe de démonstration</span>
+                    <span className="group-badge">
+                      <Users size={13} /> Groupe de démonstration
+                    </span>
                   )}
                 </div>
               )}
+
               <h3>Tu lui écris quoi ? 💬</h3>
+
               <div className="message-options">
-                {messages.map(m => (
+                {messages.map(item => (
                   <button
-                    className={message === m ? 'selected-message' : ''}
-                    key={m}
-                    onClick={() => setMessage(m)}
-                  >{m}</button>
+                    className={message === item ? 'selected-message' : ''}
+                    key={item}
+                    onClick={() => setMessage(item)}
+                  >
+                    {item}
+                  </button>
                 ))}
               </div>
-              <button className="send-message" disabled={!message} onClick={() => {
-                notify('Démo : message non envoyé');
-                setPerson(null);
-                setSelectedListing(null);
-              }}>
+
+              <button
+                className="send-message"
+                disabled={!message}
+                onClick={() => {
+                  notify('Démo : message non envoyé');
+                  setPerson(null);
+                  setSelectedListing(null);
+                }}
+              >
                 <Send size={17} /> Envoyer
               </button>
             </div>
@@ -806,14 +981,19 @@ export default function App() {
 
       {showCreate && (
         <div className="modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div className="person-modal create-modal" onClick={e => e.stopPropagation()}>
-            <button className="close-modal" onClick={() => setShowCreate(false)}><X /></button>
+          <div className="person-modal create-modal" onClick={event => event.stopPropagation()}>
+            <button className="close-modal" onClick={() => setShowCreate(false)}>
+              <X />
+            </button>
+
             <div className="modal-body">
               <span className="eyebrow">🎉 TON MOMENT, TES RENCONTRES</span>
               <h2>On sort ?</h2>
               <p>Crée une annonce temporaire pour rencontrer des personnes dans la vraie vie.</p>
+
               <input placeholder="Qu'est-ce qu'on fait ?" />
               <input placeholder="Dans quel lieu public ?" />
+
               <button className="send-message" onClick={() => {
                 setShowCreate(false);
                 notify('Démo : annonce non publiée');
