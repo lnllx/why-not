@@ -1,381 +1,480 @@
 
+
 import { useEffect, useRef, useState } from 'react';
-import maplibregl, { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import maplibregl from 'maplibre-gl';
 import {
-  Search, SlidersHorizontal, LocateFixed, Plus, MessageCircle,
-  UserRound, X, ShieldCheck, Navigation, ChevronRight,
-  Moon, Sun, Sunset, Heart, Users, Send, Sparkles
+  Search, SlidersHorizontal, LocateFixed, Plus,
+  MessageCircle, UserRound, X, ShieldCheck,
+  Navigation, ChevronRight, Moon, Sun, Sunset,
+  Heart, Users, Send, Sparkles
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './style.css';
 
-type Person = {
-  id: number;
+type Profile = {
   name: string;
   age: number;
   photo: string;
-  about: string;
-  kind: 'solo' | 'duo' | 'group';
-  count: number;
-  looking: string;
   status: string;
+  description: string;
 };
 
 type Venue = {
   id: number;
   name: string;
-  kind: string;
-  lng: number;
-  lat: number;
-  photo: string;
-  people: Person[];
-};
-
-const photos = {
-  luna: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=700&q=85',
-  maya: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700&q=85',
-  chloe: 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?w=700&q=85',
-  group: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=700&q=85',
-  friends: 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=700&q=85',
-  tom: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=700&q=85',
+  category: string;
+  address: string;
+  coordinates: [number, number];
+  people: number;
+  profiles: Profile[];
 };
 
 const venues: Venue[] = [
   {
-    id: 1, name: 'The Barrel', kind: 'Bar · Carré d’Or',
-    lng: 7.0198, lat: 43.5517,
-    photo: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=900&q=85',
-    people: [
+    id: 1,
+    name: 'The Barrel',
+    category: 'Bar',
+    address: 'Carré d’Or, Cannes',
+    coordinates: [7.0236, 43.5527],
+    people: 2,
+    profiles: [
       {
-        id: 11, name: 'Luna', age: 24, photo: photos.luna,
-        about: 'Ici pour boire un verre et rencontrer de nouvelles personnes.',
-        kind: 'duo', count: 2, looking: 'Un verre · Faire connaissance',
-        status: 'Avec une invitée'
+        name: 'Luna',
+        age: 24,
+        photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500',
+        status: 'Disponible maintenant',
+        description: 'Un verre, une discussion et de nouvelles rencontres.'
       },
       {
-        id: 12, name: 'Maya', age: 26, photo: photos.maya,
-        about: 'Partante pour discuter et découvrir de nouvelles adresses.',
-        kind: 'solo', count: 1, looking: 'Discuter · Sortir',
-        status: 'Disponible maintenant'
+        name: 'Maya',
+        age: 26,
+        photo: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=500',
+        status: 'Avec Luna',
+        description: 'On profite de la soirée, venez nous rejoindre !'
       }
     ]
   },
   {
-    id: 2, name: 'Morrison’s', kind: 'Pub · Centre-ville',
-    lng: 7.0182, lat: 43.5527,
-    photo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=85',
-    people: [
+    id: 2,
+    name: 'Morrison’s',
+    category: 'Pub',
+    address: 'Centre-ville, Cannes',
+    coordinates: [7.0198, 43.5535],
+    people: 1,
+    profiles: [
       {
-        id: 21, name: 'Tom & Hugo', age: 27, photo: photos.group,
-        about: 'Deux amis qui cherchent du monde pour passer une bonne soirée.',
-        kind: 'duo', count: 2, looking: 'Boire un verre · Rencontrer un groupe',
-        status: 'En duo'
-      },
-      {
-        id: 22, name: 'Groupe de Sarah', age: 25, photo: photos.friends,
-        about: 'Trois amis, il nous reste deux places pour la soirée !',
-        kind: 'group', count: 3, looking: 'Sortir · Faire connaissance',
-        status: 'Cherche 2 personnes'
+        name: 'Tom & Hugo',
+        age: 27,
+        photo: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=500',
+        status: 'Cherchent du monde',
+        description: 'Une partie de billard ?'
       }
     ]
   },
   {
-    id: 3, name: 'La Môme', kind: 'Restaurant · Palm Beach',
-    lng: 7.0365, lat: 43.5451,
-    photo: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=900&q=85',
-    people: [
+    id: 3,
+    name: 'La Môme',
+    category: 'Restaurant',
+    address: 'Rue Florian, Cannes',
+    coordinates: [7.0261, 43.5514],
+    people: 2,
+    profiles: [
       {
-        id: 31, name: 'Chloé', age: 25, photo: photos.chloe,
-        about: 'Envie de faire de nouvelles connaissances autour d’un dîner.',
-        kind: 'solo', count: 1, looking: 'Dîner · Discussion',
-        status: 'Disponible maintenant'
+        name: 'Sarah',
+        age: 25,
+        photo: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=500',
+        status: 'Ouverte aux rencontres',
+        description: 'Envie de rencontrer de nouvelles personnes.'
       }
     ]
   },
   {
-    id: 4, name: 'Bowling de Cannes', kind: 'Bowling · Loisirs',
-    lng: 7.0065, lat: 43.5582,
-    photo: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=900&q=85',
-    people: [
+    id: 4,
+    name: 'Bowling de Cannes',
+    category: 'Activité',
+    address: 'Cannes',
+    coordinates: [7.0125, 43.5652],
+    people: 3,
+    profiles: [
       {
-        id: 41, name: 'Les Strikeuses', age: 24, photo: photos.group,
-        about: 'On est trois et on cherche deux personnes pour compléter notre équipe.',
-        kind: 'group', count: 3, looking: 'Bowling · Cherche 2 joueurs',
-        status: 'Cherche 2 personnes'
-      },
-      {
-        id: 42, name: 'Léa & Camille', age: 26, photo: photos.maya,
-        about: 'Deux amies partantes pour un billard après le bowling.',
-        kind: 'duo', count: 2, looking: 'Billard · Bowling',
-        status: 'En duo'
+        name: 'Les Strikeuses',
+        age: 24,
+        photo: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=500',
+        status: 'Cherchent 2 personnes',
+        description: 'On cherche deux personnes pour jouer au billard après !'
       }
     ]
   },
   {
-    id: 5, name: 'Plage 3.14', kind: 'Plage · Croisette',
-    lng: 7.0294, lat: 43.5481,
-    photo: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=900&q=85',
-    people: [
+    id: 5,
+    name: 'Plage 3.14',
+    category: 'Plage',
+    address: 'Boulevard de la Croisette, Cannes',
+    coordinates: [7.0345, 43.5504],
+    people: 1,
+    profiles: [
       {
-        id: 51, name: 'Adam', age: 28, photo: photos.tom,
-        about: 'Je découvre Cannes, qui me fait visiter ?',
-        kind: 'solo', count: 1, looking: 'Balade · Découverte',
-        status: 'Disponible maintenant'
+        name: 'Chloé',
+        age: 25,
+        photo: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=500',
+        status: 'Disponible maintenant',
+        description: 'Petit moment plage et bonne humeur.'
       }
     ]
   }
 ];
 
-const quickMessages = [
-  'Je peux être là dans 10 min !',
-  'On match ? 😉',
-  'Ça vous dit un verre ?',
-  'Vous cherchez toujours du monde ?'
-];
+function App() {
+  const mapContainer = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
 
-export default function App() {
-  const mapNode = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const markers = useRef<Marker[]>([]);
-
-  const [active, setActive] = useState<Venue>(venues[0]);
-  const [profile, setProfile] = useState<Person | null>(null);
-  const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'all' | 'solo' | 'groups'>('all');
-  const [status, setStatus] = useState(false);
+  const [selected, setSelected] = useState<Venue | null>(venues[0]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [filter, setFilter] = useState('Tout');
+  const [search, setSearch] = useState('');
+  const [message, setMessage] = useState('');
   const [toast, setToast] = useState('');
-  const [goIrl, setGoIrl] = useState(false);
-
-  const hour = new Date().getHours();
-  const night = hour >= 19 || hour < 6;
-  const dusk = hour >= 17 && hour < 19;
-
-  const notify = (message: string) => {
-    setToast(message);
-    window.setTimeout(() => setToast(''), 2800);
-  };
+  const [showCreate, setShowCreate] = useState(false);
+  const [showSafety, setShowSafety] = useState(false);
 
   useEffect(() => {
-    if (!mapNode.current || mapRef.current) return;
+    if (!mapContainer.current || map.current) return;
 
-    const map = new maplibregl.Map({
-      container: mapNode.current,
-      style: 'https://demotiles.maplibre.org/style.json',
-      center: [7.022, 43.551],
-      zoom: 14.8,
-      pitch: 55,
-      bearing: -18,
-      antialias: true
+    const mapInstance = new maplibregl.Map({
+      container: mapContainer.current,
+      // Fond cartographique OpenStreetMap via tuiles raster publiques.
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: 'raster',
+            tiles: [
+              'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+              'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
+              'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'
+            ],
+            tileSize: 256,
+            attribution: '© OpenStreetMap contributors'
+          }
+        },
+        layers: [
+          {
+            id: 'osm',
+            type: 'raster',
+            source: 'osm',
+            paint: {
+              'raster-saturation': -0.85,
+              'raster-contrast': 0.25,
+              'raster-brightness-min': 0.05,
+              'raster-brightness-max': 0.65
+            }
+          }
+        ]
+      },
+      center: [7.023, 43.553],
+      zoom: 14.5,
+      pitch: 45,
+      bearing: -15,
+      maxPitch: 60
     });
 
-    map.addControl(
-      new maplibregl.NavigationControl({ showCompass: true }),
-      'bottom-right'
-    );
-
-    mapRef.current = map;
+    map.current = mapInstance;
 
     venues.forEach((venue) => {
       const element = document.createElement('button');
-      element.className = 'map-pin';
+      element.className = 'why-marker';
       element.innerHTML = `
-        <span class="pin-photo" style="background-image:url('${venue.photo}')"></span>
-        <span class="pin-count">${venue.people.length}</span>
-        <span class="pin-name">${venue.name}</span>
+        <span class="marker-pulse"></span>
+        <span class="marker-count">${venue.people}</span>
+        <span class="marker-name">${venue.name}</span>
       `;
+      element.type = 'button';
+      element.addEventListener('click', () => setSelected(venue));
 
-      element.onclick = () => {
-        setActive(venue);
-        setProfile(null);
-        map.flyTo({
-          center: [venue.lng, venue.lat],
-          zoom: 16.5,
-          pitch: 58,
-          duration: 1000
-        });
-      };
-
-      markers.current.push(
-        new maplibregl.Marker({ element, anchor: 'bottom' })
-          .setLngLat([venue.lng, venue.lat])
-          .addTo(map)
-      );
+      new maplibregl.Marker({
+        element,
+        anchor: 'bottom'
+      })
+        .setLngLat(venue.coordinates)
+        .addTo(mapInstance);
     });
 
     return () => {
-      markers.current.forEach(marker => marker.remove());
-      markers.current = [];
-      map.remove();
-      mapRef.current = null;
+      mapInstance.remove();
+      map.current = null;
     };
   }, []);
 
-  const visiblePeople = active.people.filter(person => {
-    if (mode === 'solo') return person.kind === 'solo';
-    if (mode === 'groups') return person.kind !== 'solo';
-    return true;
+  const notify = (text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast(''), 2800);
+  };
+
+  const filteredVenues = venues.filter((venue) => {
+    const matchesSearch =
+      venue.name.toLowerCase().includes(search.toLowerCase()) ||
+      venue.address.toLowerCase().includes(search.toLowerCase());
+
+    const matchesFilter =
+      filter === 'Tout' ||
+      (filter === 'Solo' && venue.profiles.length === 1) ||
+      (filter === 'Groupes' && venue.people > 1);
+
+    return matchesSearch && matchesFilter;
   });
 
   return (
-    <div className={`wn-app ${night ? 'night' : dusk ? 'dusk' : 'day'}`}>
-      <div className="map-wrap">
-        <div ref={mapNode} className="map-canvas" />
-        <div className="map-vignette" />
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-symbol">W</span>
+          <div>
+            <strong>WHY NOT</strong>
+            <small>ON N'A JAMAIS ÉTÉ AUSSI PROCHES.</small>
+          </div>
+        </div>
 
-        <header className="map-header">
-          <div className="brandmark">WHY NOT<span>•</span></div>
-          <div className="search-pill">
-            <Search size={17} />
+        <div className="live-indicator">
+          <span /> LIVE
+        </div>
+
+        <button className="icon-button" onClick={() => setShowSafety(true)}>
+          <ShieldCheck size={19} />
+        </button>
+      </header>
+
+      <section className="map-section">
+        <div ref={mapContainer} className="map-container" />
+
+        <div className="map-overlay-top">
+          <div className="search-box">
+            <Search size={18} />
             <input
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="Chercher un lieu, une activité…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Un lieu, une adresse..."
             />
-            <SlidersHorizontal size={17} />
-          </div>
-          <button
-            className="round-action"
-            onClick={() => notify('Position exacte masquée.')}
-          >
-            <LocateFixed />
-          </button>
-        </header>
-
-        <div className="map-label label-one">CARRÉ D’OR</div>
-        <div className="map-label label-two">LA CROISETTE</div>
-
-        <div className="live-pill">
-          <i /> LIVE MAP <span>·</span> {venues.reduce((n, v) => n + v.people.length, 0)} annonces fictives
-        </div>
-
-        <div className="time-chip">
-          {night ? <Moon size={15} /> : dusk ? <Sunset size={15} /> : <Sun size={15} />}
-          {night ? 'AMBIANCE NOCTURNE' : dusk ? 'GOLDEN HOUR' : 'EN JOURNÉE'}
-        </div>
-
-        <aside className="venue-panel">
-          <div className="panel-grab" />
-          <div className="panel-top">
-            <div>
-              <small>À PROXIMITÉ · CANNES</small>
-              <h2>{active.name}</h2>
-            </div>
-            <span className="live-count">{active.people.length} annonces</span>
+            <SlidersHorizontal size={18} />
           </div>
 
-          <div className="mode-tabs">
-            <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')}>Tout voir</button>
-            <button className={mode === 'solo' ? 'active' : ''} onClick={() => setMode('solo')}>En solo</button>
-            <button className={mode === 'groups' ? 'active' : ''} onClick={() => setMode('groups')}>Duos & groupes</button>
-          </div>
-
-          <div className="people-list">
-            {visiblePeople.map(person => (
-              <button className="person-row" key={person.id} onClick={() => setProfile(person)}>
-                <img src={person.photo} alt={`Portrait fictif de ${person.name}`} />
-                <span className="person-info">
-                  <b>{person.name}{person.kind !== 'solo' ? ` · ${person.count} pers.` : ` · ${person.age} ans`}</b>
-                  <small>{person.looking}</small>
-                  <em><i /> {person.status}</em>
-                </span>
-                <ChevronRight size={17} />
+          <div className="filter-row">
+            {['Tout', 'Solo', 'Groupes'].map((item) => (
+              <button
+                key={item}
+                className={filter === item ? 'filter-chip active' : 'filter-chip'}
+                onClick={() => setFilter(item)}
+              >
+                {item}
               </button>
             ))}
-            {visiblePeople.length === 0 && (
-              <p className="empty-note">Aucune annonce dans ce filtre pour le moment.</p>
-            )}
           </div>
-
-          <button className="status-button" onClick={() => setStatus(true)}>
-            <Plus size={17} /> Créer mon annonce
-          </button>
-        </aside>
-
-        <div className="bottom-nav">
-          <button className="selected"><Navigation /><span>Carte</span></button>
-          <button onClick={() => notify('Les connexions seront activées avec les vrais comptes.')}><Heart /><span>Connexions</span></button>
-          <button onClick={() => notify('La messagerie réelle sera connectée plus tard.')}><MessageCircle /><span>Messages</span></button>
-          <button onClick={() => notify('Profil de démonstration')}><UserRound /><span>Profil</span></button>
         </div>
-      </div>
+
+        <button
+          className="locate-button"
+          onClick={() => {
+            if (!navigator.geolocation) {
+              notify('Géolocalisation indisponible');
+              return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+              (position) => {
+                map.current?.flyTo({
+                  center: [
+                    position.coords.longitude,
+                    position.coords.latitude
+                  ],
+                  zoom: 15
+                });
+              },
+              () => notify('Position non accessible')
+            );
+          }}
+        >
+          <LocateFixed size={21} />
+        </button>
+
+        <div className="map-caption">
+          <span className="live-dot" />
+          <span>{filteredVenues.length} lieux à découvrir</span>
+        </div>
+      </section>
+
+      <section className="bottom-panel">
+        <div className="panel-heading">
+          <div>
+            <span className="eyebrow">AUTOUR DE TOI</span>
+            <h2>La vie se passe ici.</h2>
+          </div>
+          <button className="add-button" onClick={() => setShowCreate(true)}>
+            <Plus size={19} /> Créer
+          </button>
+        </div>
+
+        <div className="venue-list">
+          {filteredVenues.map((venue) => (
+            <button
+              className={
+                selected?.id === venue.id
+                  ? 'venue-card selected'
+                  : 'venue-card'
+              }
+              key={venue.id}
+              onClick={() => {
+                setSelected(venue);
+                map.current?.flyTo({
+                  center: venue.coordinates,
+                  zoom: 16,
+                  pitch: 45,
+                  duration: 900
+                });
+              }}
+            >
+              <div className="venue-icon">
+                {venue.category === 'Bar' ? '🍸' :
+                  venue.category === 'Plage' ? '🌊' :
+                    venue.category === 'Activité' ? '🎳' :
+                      venue.category === 'Pub' ? '🍻' : '🍽️'}
+              </div>
+
+              <div className="venue-info">
+                <strong>{venue.name}</strong>
+                <span>{venue.address}</span>
+                <small>{venue.profiles[0]?.status}</small>
+              </div>
+
+              <div className="venue-people">
+                <Users size={15} />
+                {venue.people}
+                <ChevronRight size={16} />
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {selected && (
+          <div className="selected-panel">
+            <div className="selected-heading">
+              <div>
+                <span className="eyebrow">SUR PLACE</span>
+                <h3>{selected.name}</h3>
+                <p>{selected.address}</p>
+              </div>
+              <button className="icon-button" onClick={() => setSelected(null)}>
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="profile-list">
+              {selected.profiles.map((person) => (
+                <button
+                  className="person-card"
+                  key={person.name}
+                  onClick={() => setProfile(person)}
+                >
+                  <img src={person.photo} alt="" />
+                  <div>
+                    <strong>{person.name}, {person.age}</strong>
+                    <span>{person.status}</span>
+                    <small>{person.description}</small>
+                  </div>
+                  <MessageCircle size={19} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <nav className="bottom-nav">
+        <button className="nav-active"><Navigation size={20} />Carte</button>
+        <button onClick={() => notify('Messagerie bientôt disponible')}>
+          <MessageCircle size={20} />Messages
+        </button>
+        <button onClick={() => notify('Ton profil arrive bientôt')}>
+          <UserRound size={20} />Profil
+        </button>
+      </nav>
 
       {profile && (
-        <div className="modal-back" onClick={() => setProfile(null)}>
-          <div className="profile-modal social-profile" onClick={event => event.stopPropagation()}>
-            <button className="close" onClick={() => setProfile(null)}><X /></button>
-            <img className="profile-photo" src={profile.photo} alt="Portrait fictif" />
-            <small>ANNONCE FICTIVE · {active.name.toUpperCase()}</small>
-            <h2>{profile.name}{profile.kind === 'solo' ? `, ${profile.age}` : ''}</h2>
-            <div className="profile-status">{profile.status}</div>
-            <p>{profile.about}</p>
-            <div className="profile-details">
-              <span><Users size={15} /> {profile.count} personne{profile.count > 1 ? 's' : ''}</span>
-              <span><Sparkles size={15} /> {profile.looking}</span>
-            </div>
-            <div className="profile-safety">
-              <ShieldCheck size={16} /> Lieu public · Position exacte non affichée
-            </div>
-            <button className="connect" onClick={() => notify('Demande de rejoindre envoyée (simulation).')}>
-              <Users size={16} /> Demander à les rejoindre
+        <div className="modal-backdrop" onClick={() => setProfile(null)}>
+          <div className="profile-modal" onClick={(event) => event.stopPropagation()}>
+            <button className="modal-close" onClick={() => setProfile(null)}>
+              <X />
             </button>
-            <button className="message" onClick={() => notify('Message simulé. La messagerie sera connectée ultérieurement.')}>
-              <MessageCircle size={16} /> Envoyer un message
-            </button>
-            <div className="quick-title">MESSAGES RAPIDES</div>
-            {quickMessages.map(message => (
-              <button className="quick-message" key={message} onClick={() => notify(`Message prêt : ${message}`)}>
-                <Send size={13} /> {message}
+            <img className="profile-cover" src={profile.photo} alt="" />
+            <div className="profile-content">
+              <span className="eyebrow">WHY NOT MEET?</span>
+              <h2>{profile.name}, {profile.age}</h2>
+              <p>{profile.description}</p>
+              <div className="status-pill">{profile.status}</div>
+              <button
+                className="primary-button"
+                onClick={() => {
+                  notify('Demande de rencontre simulée');
+                  setProfile(null);
+                }}
+              >
+                <Heart size={18} /> Demander à rejoindre
               </button>
-            ))}
-            <button className="go-irl" onClick={() => {
-              setGoIrl(true);
-              setProfile(null);
-              notify('Go IRL activé en démonstration. Profitez du moment !');
-            }}>
-              <Heart size={15} /> On se retrouve · Go IRL
+              <button
+                className="secondary-button"
+                onClick={() => notify('Conversation bientôt disponible')}
+              >
+                <MessageCircle size={18} /> Envoyer un message
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCreate && (
+        <div className="modal-backdrop" onClick={() => setShowCreate(false)}>
+          <div className="create-modal" onClick={(event) => event.stopPropagation()}>
+            <button className="modal-close" onClick={() => setShowCreate(false)}>
+              <X />
+            </button>
+            <span className="eyebrow">LANCE LE MOUVEMENT</span>
+            <h2>Tu fais quoi ce soir ?</h2>
+            <p>Crée une annonce temporaire pour rencontrer du monde.</p>
+            <input placeholder="Ton activité (ex : prendre un verre)" />
+            <input placeholder="Lieu public souhaité" />
+            <button
+              className="primary-button"
+              onClick={() => {
+                setShowCreate(false);
+                notify('Démo : annonce non publiée');
+              }}
+            >
+              <Sparkles size={18} /> Continuer
             </button>
           </div>
         </div>
       )}
 
-      {status && (
-        <div className="modal-back" onClick={() => setStatus(false)}>
-          <div className="profile-modal status-modal" onClick={event => event.stopPropagation()}>
-            <button className="close" onClick={() => setStatus(false)}><X /></button>
-            <small>TA PRÉSENCE SUR LA CARTE</small>
-            <h2>Tu es partant(e) ?</h2>
-            <p>Crée une annonce temporaire pour rencontrer des personnes dans un lieu public.</p>
-            <select>
-              {venues.map(venue => <option key={venue.id}>{venue.name}</option>)}
-            </select>
-            <select>
-              <option>Je suis en solo</option>
-              <option>Je suis avec un(e) ami(e)</option>
-              <option>Nous sommes un groupe</option>
-            </select>
-            <select>
-              <option>Ouvert(e) à discuter</option>
-              <option>Boire un verre</option>
-              <option>Bowling / billard</option>
-              <option>Rencontrer un groupe</option>
-            </select>
-            <button className="connect" onClick={() => {
-              setStatus(false);
-              notify('Annonce de démonstration activée.');
-            }}>
-              Publier mon annonce
+      {showSafety && (
+        <div className="modal-backdrop" onClick={() => setShowSafety(false)}>
+          <div className="create-modal" onClick={(event) => event.stopPropagation()}>
+            <button className="modal-close" onClick={() => setShowSafety(false)}>
+              <X />
+            </button>
+            <ShieldCheck size={35} />
+            <h2>Ta sécurité avant tout.</h2>
+            <p>
+              La carte affiche des lieux publics. Cette démonstration n'envoie
+              pas ta position GPS à d'autres utilisateurs.
+            </p>
+            <button className="primary-button" onClick={() => setShowSafety(false)}>
+              J'ai compris
             </button>
           </div>
         </div>
       )}
 
-      {goIrl && (
-        <div className="irl-pill" onClick={() => setGoIrl(false)}>
-          GO IRL · Rencontre en cours <button>Terminer</button>
-        </div>
-      )}
-
-      {toast && <div className="toast">{toast}</div>}
-    </div>
+      {toast && <div className="toast-message">{toast}</div>}
+    </main>
   );
 }
 
+export default App;
