@@ -696,3 +696,115 @@ button { cursor: pointer; }
     border-right: 1px solid #69315e;
   }
 }
+
+/* Nouveaux éléments de la carte WHY NOT */
+
+.map-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 3px;
+  color: #ffd1e7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.map-status svg {
+  flex-shrink: 0;
+  color: #ff83b6;
+}
+
+.map-filter-row {
+  flex-wrap: wrap;
+}
+
+.map-filter {
+  white-space: nowrap;
+}
+
+.map-place-pin {
+  max-width: 150px;
+  cursor: pointer;
+}
+
+.map-place-pin:hover {
+  transform: scale(1.07);
+}
+
+.place-pin-name {
+  overflow: hidden;
+  max-width: 125px;
+  text-overflow: ellipsis;
+}
+
+.place-list-emoji {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: linear-gradient(135deg,#ff923f,#f13b83);
+  font-size: 24px;
+}
+
+.selected-announcement {
+  position: relative;
+  margin-top: 15px;
+}
+
+.selected-announcement h3 {
+  font: 800 18px 'Space Grotesk';
+  margin: 12px 0 6px;
+}
+
+.selected-announcement .close-modal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.osm-credit {
+  color: #c9a8c5;
+  font-size: 9px;
+  text-align: center;
+  margin: 15px 0;
+}
+
+.map-container .maplibregl-ctrl-group {
+  background: #42123e;
+  border: 1px solid #f16db4;
+  overflow: hidden;
+}
+
+.map-container .maplibregl-ctrl-group button {
+  filter: invert(1);
+}
+
+.map-container .maplibregl-ctrl-attrib {
+  font-size: 9px;
+}
+
+.map-container .maplibregl-ctrl-attrib a {
+  color: #fff;
+}
+
+@keyframes whyNotSpin {
+  to { transform: rotate(360deg); }
+}
+
+.map-status svg:first-child {
+  animation: whyNotSpin 1.2s linear infinite;
+}
+
+@media (max-width: 380px) {
+  .map-filter {
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+
+  .map-frame {
+    height: 350px;
+  }
+}
+
