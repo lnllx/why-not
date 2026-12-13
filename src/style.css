@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&family=Pacifico&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 :root {
@@ -727,10 +726,6 @@ button { cursor: pointer; }
   cursor: pointer;
 }
 
-.map-place-pin:hover {
-  transform: scale(1.07);
-}
-
 .place-pin-name {
   overflow: hidden;
   max-width: 125px;
@@ -808,3 +803,28 @@ button { cursor: pointer; }
   }
 }
 
+/* Marqueurs uniques : établissement + profils dans la même bulle */
+
+.map-marker-wrap { cursor: pointer; }
+
+.map-place-pin { transition: transform .15s; }
+.map-marker-wrap:hover .map-place-pin {
+  transform: scale(1.07);
+  transform-origin: bottom center;
+}
+
+.place-pin-people {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.place-pin-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid white;
+  margin-left: -6px;
+}
+.place-pin-avatar:first-child { margin-left: 0; }
