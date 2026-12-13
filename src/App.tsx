@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import {
   Flame, MapPin, CalendarDays, MessageCircle, UserRound,
@@ -20,27 +19,28 @@ type Person = {
   color: string;
 };
 
+// Un établissement = UN identifiant + UNE seule position de référence
 type Place = {
-  id: number;
+  id: string;
   name: string;
   address: string;
   emoji: string;
-  people: number;
-  coords: [number, number];
-  announcement: string;
+  coords: [number, number]; // [longitude, latitude]
   kind: string;
 };
 
+// Un profil est relié à l'établissement uniquement par placeId
 type Listing = {
   id: number;
-  person: Person;
-  place: Place;
+  personId: number;
+  placeId: string;
   message: string;
   group?: boolean;
   count: number;
 };
 
 type OSMElement = {
+  type?: string;
   id: number;
   lat?: number;
   lon?: number;
@@ -81,55 +81,47 @@ const people: Person[] = [
   }
 ];
 
+const peopleById = new Map<number, Person>(people.map(p => [p.id, p]));
+
 const demoPlaces: Place[] = [
   {
-    id: 1,
+    id: 'demo-barrel',
     name: 'The Barrel',
     address: 'Carré d’Or, Cannes',
     emoji: '🍸',
-    people: 1,
     coords: [7.0236, 43.5527],
-    announcement: 'Je cherche du monde pour un verre !',
     kind: 'Bars'
   },
   {
-    id: 2,
+    id: 'demo-morrisons',
     name: 'Morrison’s',
     address: 'Centre-ville, Cannes',
     emoji: '🍻',
-    people: 2,
     coords: [7.0198, 43.5535],
-    announcement: 'On cherche du monde pour le billard.',
     kind: 'Bars'
   },
   {
-    id: 3,
+    id: 'demo-la-mome',
     name: 'La Môme',
     address: 'Rue Florian, Cannes',
     emoji: '🥂',
-    people: 1,
     coords: [7.0261, 43.5514],
-    announcement: 'Envie de faire de nouvelles rencontres.',
     kind: 'Restaurants'
   },
   {
-    id: 4,
+    id: 'demo-bowling',
     name: 'Bowling de Cannes',
     address: 'Cannes',
     emoji: '🎳',
-    people: 3,
     coords: [7.0125, 43.5652],
-    announcement: 'Il nous manque deux personnes !',
     kind: 'Loisirs'
   },
   {
-    id: 5,
+    id: 'demo-plage-314',
     name: 'Plage 3.14',
     address: 'Croisette, Cannes',
     emoji: '🌊',
-    people: 1,
     coords: [7.0345, 43.5504],
-    announcement: 'Petit moment plage ?',
     kind: 'Nature'
   }
 ];
@@ -137,35 +129,43 @@ const demoPlaces: Place[] = [
 const demoListings: Listing[] = [
   {
     id: 1,
-    person: people[0],
-    place: demoPlaces[0],
+    personId: 1,
+    placeId: 'demo-barrel',
     message: 'Je cherche du monde pour un verre 🍸',
     count: 1
   },
   {
     id: 2,
-    person: people[1],
-    place: demoPlaces[1],
+    personId: 2,
+    placeId: 'demo-morrisons',
     message: 'On cherche du monde pour le billard !',
     count: 2,
     group: true
   },
   {
     id: 3,
-    person: people[2],
-    place: demoPlaces[2],
+    personId: 3,
+    placeId: 'demo-la-mome',
     message: 'Envie de faire connaissance ✨',
     count: 1
   },
   {
     id: 4,
-    person: people[0],
-    place: demoPlaces[3],
+    personId: 1,
+    placeId: 'demo-bowling',
     message: 'Qui est partant pour une partie ?',
     count: 3,
     group: true
   }
 ];
+
+// Regroupement des profils par établissement
+const listingsByPlace = new Map<string, Listing[]>();
+demoListings.forEach(listing => {
+  const list = listingsByPlace.get(listing.placeId) ?? [];
+  list.push(listing);
+  listingsByPlace.set(listing.placeId, list);
+});
 
 const messages = [
   'Je peux être là dans 10 min ! ⚡',
@@ -253,18 +253,69 @@ function convertOSM(elements: OSMElement[]): Place[] {
       if (lat === undefined || lon === undefined) return null;
 
       return {
-        id: item.id,
+        // type + id : évite toute collision (un node et un way peuvent avoir le même numéro)
+        id: `osm-${item.type ?? 'x'}-${item.id}`,
         name: getName(tags),
         address: getAddress(tags),
         emoji: getEmoji(tags),
-        people: 0,
         coords: [lon, lat] as [number, number],
-        announcement: '',
         kind: getCategory(tags)
       };
     })
     .filter((place): place is Place => place !== null)
     .filter(place => place.name !== 'Lieu sans nom');
+}
+
+// ---------- Fusion démo / OpenStreetMap sans doublon ----------
+
+function normalizeName(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function distanceMeters(a: [number, number], b: [number, number]) {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Si un lieu de démo existe aussi dans OpenStreetMap (même nom, à moins de 400 m),
+ * on garde UN SEUL lieu : l'identifiant de démo (pour les profils)
+ * avec la position réelle d'OpenStreetMap. Le doublon OSM est supprimé.
+ */
+function mergePlaces(osm: Place[]): Place[] {
+  const used = new Set<string>();
+
+  const demo = demoPlaces.map(place => {
+    const match = osm.find(
+      other =>
+        !used.has(other.id) &&
+        normalizeName(other.name) === normalizeName(place.name) &&
+        distanceMeters(other.coords, place.coords) < 400
+    );
+
+    if (!match) return place;
+
+    used.add(match.id);
+    return { ...place, coords: match.coords };
+  });
+
+  const seen = new Set<string>();
+  const others = osm.filter(place => {
+    if (used.has(place.id) || seen.has(place.id)) return false;
+    seen.add(place.id);
+    return true;
+  });
+
+  return [...demo, ...others];
 }
 
 function buildQuery(bounds: maplibregl.LngLatBounds) {
@@ -310,7 +361,6 @@ export default function App() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const placeMarkers = useRef<maplibregl.Marker[]>([]);
-  const personMarkers = useRef<maplibregl.Marker[]>([]);
   const requestId = useRef(0);
   const timer = useRef<number | null>(null);
 
@@ -319,12 +369,39 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2800);
   };
 
+  // Liste unique des établissements (démo + OSM, sans doublon)
+  const allPlaces = useMemo(() => mergePlaces(osmPlaces), [osmPlaces]);
+
+  const placesById = useMemo(
+    () => new Map(allPlaces.map(place => [place.id, place])),
+    [allPlaces]
+  );
+
+  const filteredPlaces = useMemo(
+    () =>
+      allPlaces.filter(place => {
+        const matchesSearch =
+          place.name.toLowerCase().includes(search.toLowerCase()) ||
+          place.address.toLowerCase().includes(search.toLowerCase());
+
+        const matchesCategory =
+          activeCategory === 'Tout' || place.kind === activeCategory;
+
+        return matchesSearch && matchesCategory;
+      }),
+    [allPlaces, search, activeCategory]
+  );
+
   const openListing = (listing: Listing) => {
     setSelectedListing(listing);
     setSelectedPlace(null);
-    setPerson(listing.person);
+    setPerson(peopleById.get(listing.personId) ?? null);
     setMessage('');
   };
+
+  const selectedListingPlace = selectedListing
+    ? placesById.get(selectedListing.placeId)
+    : undefined;
 
   const loadPlaces = async (instance: maplibregl.Map) => {
     if (instance.getZoom() < 12) {
@@ -483,10 +560,7 @@ export default function App() {
       }
 
       placeMarkers.current.forEach(marker => marker.remove());
-      personMarkers.current.forEach(marker => marker.remove());
-
       placeMarkers.current = [];
-      personMarkers.current = [];
 
       instance.remove();
       map.current = null;
@@ -494,7 +568,8 @@ export default function App() {
     };
   }, [tab]);
 
-  // Épingles des établissements
+  // UN SEUL marqueur par établissement.
+  // Les profils présents sont affichés DANS ce marqueur : même coordonnées, aucun décalage.
   useEffect(() => {
     const instance = map.current;
 
@@ -503,20 +578,15 @@ export default function App() {
     placeMarkers.current.forEach(marker => marker.remove());
     placeMarkers.current = [];
 
-    const visible = osmPlaces.filter(place => {
-      const matchesSearch =
-        place.name.toLowerCase().includes(search.toLowerCase()) ||
-        place.address.toLowerCase().includes(search.toLowerCase());
+    filteredPlaces.forEach(place => {
+      const listings = listingsByPlace.get(place.id) ?? [];
 
-      const matchesCategory =
-        activeCategory === 'Tout' || place.kind === activeCategory;
+      // Élément racine : MapLibre le positionne avec un transform.
+      // On ne met donc AUCUN style de transform dessus (le survol est sur le bouton interne).
+      const wrap = document.createElement('div');
+      wrap.className = 'map-marker-wrap';
+      if (listings.length > 0) wrap.style.zIndex = '2';
 
-      return matchesSearch && matchesCategory;
-    });
-
-    const allPlaces = [...demoPlaces, ...visible];
-
-    allPlaces.forEach(place => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'map-place-pin';
@@ -530,10 +600,41 @@ export default function App() {
       name.textContent = place.name;
 
       el.append(emoji, name);
+
+      if (listings.length > 0) {
+        const total = listings.reduce((sum, item) => sum + item.count, 0);
+
+        // Avatars uniques (3 maximum) regroupés dans la même bulle
+        const uniquePeople = Array.from(
+          new Set(listings.map(item => item.personId))
+        )
+          .map(id => peopleById.get(id))
+          .filter((p): p is Person => p !== undefined);
+
+        const row = document.createElement('span');
+        row.className = 'place-pin-people';
+
+        uniquePeople.slice(0, 3).forEach(p => {
+          const avatar = document.createElement('img');
+          avatar.className = 'place-pin-avatar';
+          avatar.src = p.photo;
+          avatar.alt = `Profil de démonstration de ${p.name}`;
+          row.append(avatar);
+        });
+
+        const count = document.createElement('span');
+        count.className = 'place-pin-count';
+        count.textContent = total > 1 ? `${total} personnes` : '1 personne';
+        row.append(count);
+
+        el.append(row);
+      }
+
       el.addEventListener('click', () => setSelectedPlace(place));
+      wrap.append(el);
 
       const marker = new maplibregl.Marker({
-        element: el,
+        element: wrap,
         anchor: 'bottom'
       })
         .setLngLat(place.coords)
@@ -541,77 +642,12 @@ export default function App() {
 
       placeMarkers.current.push(marker);
     });
-  }, [mapReady, osmPlaces, search, activeCategory, tab]);
 
-  // Bulles sociales des profils de démonstration
-  useEffect(() => {
-    const instance = map.current;
-
-    if (!mapReady || tab !== 'Carte' || !instance) return;
-
-    personMarkers.current.forEach(marker => marker.remove());
-    personMarkers.current = [];
-
-    demoListings.forEach((listing, index) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = listing.group
-        ? 'map-person-pin map-group-pin'
-        : 'map-person-pin';
-
-      const avatar = document.createElement('img');
-      avatar.src = listing.person.photo;
-      avatar.alt = `Profil de démonstration de ${listing.person.name}`;
-
-      const info = document.createElement('span');
-      info.className = 'map-person-info';
-
-      const name = document.createElement('strong');
-      name.textContent = listing.group
-        ? `${listing.person.name} + ${listing.count}`
-        : listing.person.name;
-
-      const status = document.createElement('small');
-      status.textContent = 'Profil démo · Disponible';
-
-      info.append(name, status);
-      el.append(avatar, info);
-
-      el.addEventListener('click', () => openListing(listing));
-
-      const offsets: [number, number][] = [
-        [0.00025, 0.00015],
-        [-0.0003, 0.0002],
-        [0.00025, -0.0002],
-        [-0.00025, -0.0002]
-      ];
-
-      const offset = offsets[index % offsets.length];
-
-      const marker = new maplibregl.Marker({
-        element: el,
-        anchor: 'bottom'
-      })
-        .setLngLat([
-          listing.place.coords[0] + offset[0],
-          listing.place.coords[1] + offset[1]
-        ])
-        .addTo(instance);
-
-      personMarkers.current.push(marker);
-    });
-  }, [mapReady, tab]);
-
-  const filteredPlaces = [...demoPlaces, ...osmPlaces].filter(place => {
-    const matchesSearch =
-      place.name.toLowerCase().includes(search.toLowerCase()) ||
-      place.address.toLowerCase().includes(search.toLowerCase());
-
-    const matchesCategory =
-      activeCategory === 'Tout' || place.kind === activeCategory;
-
-    return matchesSearch && matchesCategory;
-  });
+    return () => {
+      placeMarkers.current.forEach(marker => marker.remove());
+      placeMarkers.current = [];
+    };
+  }, [mapReady, tab, filteredPlaces]);
 
   const nav = [
     { name: 'Découvrir', icon: Flame },
@@ -619,6 +655,10 @@ export default function App() {
     { name: 'Événements', icon: CalendarDays },
     { name: 'Messages', icon: MessageCircle }
   ];
+
+  const selectedPlaceListings = selectedPlace
+    ? listingsByPlace.get(selectedPlace.id) ?? []
+    : [];
 
   return (
     <main className="app">
@@ -801,24 +841,29 @@ export default function App() {
 
               <h3>Personnes sur WHY NOT</h3>
 
-              {demoListings
-                .filter(listing => listing.place.id === selectedPlace.id)
-                .map(listing => (
+              {selectedPlaceListings.map(listing => {
+                const p = peopleById.get(listing.personId);
+                if (!p) return null;
+
+                return (
                   <button
                     className="listing-card"
                     key={listing.id}
                     onClick={() => openListing(listing)}
                   >
-                    <img src={listing.person.photo} alt="" />
+                    <img src={p.photo} alt="" />
                     <div className="listing-copy">
-                      <strong>{listing.person.name}</strong>
+                      <strong>
+                        {listing.group ? `${p.name} + ${listing.count}` : p.name}
+                      </strong>
                       <span>{listing.message}</span>
                       <small>Profil de démonstration</small>
                     </div>
                   </button>
-                ))}
+                );
+              })}
 
-              {!demoListings.some(listing => listing.place.id === selectedPlace.id) && (
+              {selectedPlaceListings.length === 0 && (
                 <p>Aucun profil de démonstration associé à ce lieu.</p>
               )}
             </div>
@@ -836,7 +881,7 @@ export default function App() {
             {filteredPlaces.slice(0, 40).map(place => (
               <button
                 className="listing-card"
-                key={`${place.id}-${place.name}`}
+                key={place.id}
                 onClick={() => {
                   setSelectedPlace(place);
                   map.current?.flyTo({
@@ -936,11 +981,11 @@ export default function App() {
               <span className="modal-status">● {person.status}</span>
               <p>{person.text}</p>
 
-              {selectedListing && (
+              {selectedListing && selectedListingPlace && (
                 <div className="selected-announcement">
-                  <strong>{selectedListing.place.emoji} {selectedListing.place.name}</strong>
+                  <strong>{selectedListingPlace.emoji} {selectedListingPlace.name}</strong>
                   <p>{selectedListing.message}</p>
-                  <small>{selectedListing.place.address}</small>
+                  <small>{selectedListingPlace.address}</small>
                   {selectedListing.group && (
                     <span className="group-badge">
                       <Users size={13} /> Groupe de démonstration
