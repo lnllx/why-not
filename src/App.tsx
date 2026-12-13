@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import {
   Flame, MapPin, CalendarDays, MessageCircle, UserRound,
-  X, Send, Sparkles, Plus, Search, Users,
-  LocateFixed, Navigation, Loader2
+  X, Send, Sparkles, Plus, Search, Users, LocateFixed,
+  Loader2, Navigation
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
@@ -31,7 +31,7 @@ type Place = {
   kind: string;
 };
 
-type OSMPlace = {
+type OSMElement = {
   id: number;
   lat?: number;
   lon?: number;
@@ -39,7 +39,7 @@ type OSMPlace = {
   tags?: Record<string, string>;
 };
 
-type SocialListing = {
+type Listing = {
   id: number;
   person: Person;
   place: Place;
@@ -47,17 +47,6 @@ type SocialListing = {
   group?: boolean;
   count: number;
 };
-
-const messages = [
-  'Je peux être là dans 10 min ! ⚡',
-  'On se rejoint ? 😉',
-  'Je paie le premier verre 🍸',
-  'Vous avez une place pour moi ?',
-  'Je suis dans le coin !',
-  'On fait connaissance ? ✨',
-  'Ça vous dit de sortir ? 🎉',
-  'Je vous retrouve là-bas !'
-];
 
 const people: Person[] = [
   {
@@ -104,7 +93,7 @@ const demoPlaces: Place[] = [
   }
 ];
 
-const demoListings: SocialListing[] = [
+const demoListings: Listing[] = [
   {
     id: 1, person: people[0], place: demoPlaces[0],
     message: 'Je cherche du monde pour un verre 🍸', count: 1
@@ -120,42 +109,53 @@ const demoListings: SocialListing[] = [
   }
 ];
 
+const messages = [
+  'Je peux être là dans 10 min ! ⚡',
+  'On se rejoint ? 😉',
+  'Je paie le premier verre 🍸',
+  'Vous avez une place pour moi ?',
+  'Je suis dans le coin !',
+  'On fait connaissance ? ✨',
+  'Ça vous dit de sortir ? 🎉',
+  'Je vous retrouve là-bas !'
+];
+
 const categories = [
-  { label: 'Tout', emoji: '📍', keys: [] },
-  { label: 'Bars', emoji: '🍸', keys: ['bar', 'pub', 'nightclub'] },
-  { label: 'Restaurants', emoji: '🍽️', keys: ['restaurant', 'fast_food', 'cafe', 'food_court'] },
-  { label: 'Commerces', emoji: '🛍️', keys: ['supermarket', 'clothes', 'mall', 'shop'] },
-  { label: 'Loisirs', emoji: '🎳', keys: ['leisure', 'sports_centre', 'bowling_alley', 'cinema'] },
-  { label: 'Tourisme', emoji: '🏛️', keys: ['museum', 'attraction', 'viewpoint', 'hotel'] },
-  { label: 'Nature', emoji: '🌳', keys: ['park', 'beach', 'garden'] }
+  { label: 'Tout', emoji: '📍' },
+  { label: 'Bars', emoji: '🍸' },
+  { label: 'Restaurants', emoji: '🍽️' },
+  { label: 'Commerces', emoji: '🛍️' },
+  { label: 'Loisirs', emoji: '🎳' },
+  { label: 'Tourisme', emoji: '🏛️' },
+  { label: 'Nature', emoji: '🌳' }
 ];
 
 function getCategory(tags: Record<string, string>) {
   const values = Object.values(tags).map(v => v.toLowerCase());
 
-  if (values.some(v => ['bar', 'pub', 'nightclub'].includes(v))) return 'Bars';
-  if (values.some(v => ['restaurant', 'fast_food', 'cafe', 'food_court'].includes(v))) return 'Restaurants';
+  if (['bar', 'pub', 'nightclub'].some(v => values.includes(v))) return 'Bars';
+  if (['restaurant', 'fast_food', 'cafe', 'food_court'].some(v => values.includes(v))) return 'Restaurants';
   if (tags.shop) return 'Commerces';
-  if (values.some(v => ['park', 'beach', 'garden'].includes(v))) return 'Nature';
+  if (['park', 'beach', 'garden'].some(v => values.includes(v))) return 'Nature';
   if (tags.leisure || tags.sport || tags.amenity === 'cinema') return 'Loisirs';
-  if (tags.tourism || tags.historic || tags.museum) return 'Tourisme';
+  if (tags.tourism || tags.historic || tags.amenity === 'museum') return 'Tourisme';
   return 'Autres';
 }
 
 function getEmoji(tags: Record<string, string>) {
   const values = Object.values(tags).map(v => v.toLowerCase());
 
-  if (values.some(v => ['bar', 'pub', 'nightclub'].includes(v))) return '🍸';
-  if (values.some(v => ['restaurant', 'fast_food', 'food_court'].includes(v))) return '🍽️';
+  if (['bar', 'pub', 'nightclub'].some(v => values.includes(v))) return '🍸';
+  if (['restaurant', 'fast_food', 'food_court'].some(v => values.includes(v))) return '🍽️';
   if (tags.amenity === 'cafe') return '☕';
   if (tags.shop) return '🛍️';
-  if (values.some(v => ['park', 'garden'].includes(v))) return '🌳';
-  if (values.some(v => ['beach'].includes(v))) return '🏖️';
+  if (tags.natural === 'beach' || tags.leisure === 'beach_resort') return '🏖️';
+  if (tags.leisure === 'park' || tags.leisure === 'garden') return '🌳';
   if (tags.amenity === 'cinema') return '🎬';
   if (tags.sport === 'bowling') return '🎳';
   if (tags.tourism || tags.historic) return '🏛️';
   if (tags.leisure) return '🎯';
-  if (tags.amenity === 'hotel' || tags.tourism === 'hotel') return '🏨';
+  if (tags.tourism === 'hotel') return '🏨';
   return '📍';
 }
 
@@ -168,77 +168,90 @@ function getAddress(tags: Record<string, string>) {
   const first = [number, street].filter(Boolean).join(' ');
   const second = [postcode, city].filter(Boolean).join(' ');
 
-  return [first, second].filter(Boolean).join(', ') || tags['addr:full'] || 'Adresse non renseignée';
+  return [first, second].filter(Boolean).join(', ') ||
+    tags['addr:full'] ||
+    'Adresse non renseignée';
 }
 
-function getPlaceName(tags: Record<string, string>) {
-  return tags.name || tags.brand || tags.operator || tags.amenity || tags.shop || tags.leisure || 'Lieu sans nom';
+function getName(tags: Record<string, string>) {
+  return tags.name || tags.brand || tags.operator || 'Lieu sans nom';
 }
 
-function getOverpassQuery(bounds: maplibregl.LngLatBounds) {
-  const south = bounds.getSouth();
-  const west = bounds.getWest();
-  const north = bounds.getNorth();
-  const east = bounds.getEast();
-
-  const box = `${south},${west},${north},${east}`;
+function getQuery(bounds: maplibregl.LngLatBounds) {
+  const box = [
+    bounds.getSouth(),
+    bounds.getWest(),
+    bounds.getNorth(),
+    bounds.getEast()
+  ].join(',');
 
   return `
-    [out:json][timeout:25];
+    [out:json][timeout:35];
     (
-      node["name"]["amenity"](${box});
-      way["name"]["amenity"](${box});
-      relation["name"]["amenity"](${box});
-
-      node["name"]["shop"](${box});
-      way["name"]["shop"](${box});
-      relation["name"]["shop"](${box});
-
-      node["name"]["leisure"](${box});
-      way["name"]["leisure"](${box});
-
-      node["name"]["tourism"](${box});
-      way["name"]["tourism"](${box});
-
-      node["name"]["historic"](${box});
-      way["name"]["historic"](${box});
-
-      node["name"]["sport"](${box});
-      way["name"]["sport"](${box});
+      nwr["name"]["amenity"](${box});
+      nwr["name"]["shop"](${box});
+      nwr["name"]["leisure"](${box});
+      nwr["name"]["tourism"](${box});
+      nwr["name"]["historic"](${box});
+      nwr["name"]["sport"](${box});
+      nwr["name"]["craft"](${box});
     );
     out center tags;
   `;
 }
 
+function toPlaces(elements: OSMElement[]): Place[] {
+  return elements
+    .map(item => {
+      const tags = item.tags || {};
+      const lat = item.lat ?? item.center?.lat;
+      const lon = item.lon ?? item.center?.lon;
+
+      if (lat === undefined || lon === undefined) return null;
+
+      return {
+        id: item.id,
+        name: getName(tags),
+        address: getAddress(tags),
+        emoji: getEmoji(tags),
+        people: 0,
+        coords: [lon, lat] as [number, number],
+        announcement: '',
+        kind: getCategory(tags)
+      };
+    })
+    .filter((place): place is Place => place !== null)
+    .filter(place => place.name !== 'Lieu sans nom');
+}
+
 export default function App() {
   const [tab, setTab] = useState('Découvrir');
   const [person, setPerson] = useState<Person | null>(null);
-  const [selectedListing, setSelectedListing] = useState<SocialListing | null>(null);
+  const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [message, setMessage] = useState('');
   const [toast, setToast] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('Tout');
+  const [activeCategory, setActiveCategory] = useState('Tout');
   const [showCreate, setShowCreate] = useState(false);
-  const [liked, setLiked] = useState<number[]>([]);
   const [osmPlaces, setOsmPlaces] = useState<Place[]>([]);
   const [loadingPlaces, setLoadingPlaces] = useState(false);
   const [mapMessage, setMapMessage] = useState('Zoome sur une ville pour découvrir les établissements.');
-  const [activeCategory, setActiveCategory] = useState('Tout');
 
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const placeMarkers = useRef<maplibregl.Marker[]>([]);
   const personMarkers = useRef<maplibregl.Marker[]>([]);
   const requestId = useRef(0);
-  const searchTimer = useRef<number | null>(null);
+  const timer = useRef<number | null>(null);
 
   const notify = (text: string) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 2800);
   };
 
-  const openListing = (listing: SocialListing) => {
+  const openListing = (listing: Listing) => {
     setSelectedListing(listing);
     setSelectedPlace(null);
     setPerson(listing.person);
@@ -246,9 +259,8 @@ export default function App() {
   };
 
   const loadPlaces = async (instance: maplibregl.Map) => {
-    if (instance.getZoom() < 11) {
-      setMapMessage('Zoome sur une ville pour découvrir ses établissements.');
-      setOsmPlaces([]);
+    if (instance.getZoom() < 12) {
+      setMapMessage('Zoome davantage sur une ville pour charger les établissements.');
       setLoadingPlaces(false);
       return;
     }
@@ -257,79 +269,91 @@ export default function App() {
     const latSpan = bounds.getNorth() - bounds.getSouth();
     const lonSpan = bounds.getEast() - bounds.getWest();
 
-    // Limite la taille des zones interrogées pour éviter les requêtes massives.
-    if (latSpan > 0.8 || lonSpan > 1.2) {
-      setMapMessage('Zoome un peu plus pour charger les établissements.');
+    if (latSpan > 0.6 || lonSpan > 0.8) {
+      setMapMessage('Zoome un peu plus pour charger les lieux de ce quartier.');
+      setLoadingPlaces(false);
       return;
     }
 
-    const currentRequest = ++requestId.current;
+    const id = ++requestId.current;
     setLoadingPlaces(true);
-    setMapMessage('Recherche des établissements autour de toi…');
+    setMapMessage('Recherche des établissements…');
 
-    const query = getOverpassQuery(bounds);
-    const endpoints = [
+    const query = getQuery(bounds);
+    const servers = [
       'https://overpass-api.de/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter'
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://overpass.nchc.org.tw/api/interpreter'
     ];
 
-    let result: OSMPlace[] | null = null;
+    let elements: OSMElement[] | null = null;
+    let lastError = 'Les serveurs de données sont momentanément indisponibles.';
 
-    for (const endpoint of endpoints) {
+    for (const server of servers) {
       try {
-        const response = await fetch(endpoint, {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 45000);
+
+        const response = await fetch(server, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-          body: `data=${encodeURIComponent(query)}`
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+          },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal
         });
 
-        if (!response.ok) continue;
+        window.clearTimeout(timeout);
 
-        const data = await response.json();
-        result = data.elements || [];
+        const body = await response.text();
+
+        if (!response.ok) {
+          lastError = `Serveur temporairement indisponible (${response.status}).`;
+          continue;
+        }
+
+        let data: { elements?: OSMElement[]; remark?: string };
+
+        try {
+          data = JSON.parse(body);
+        } catch {
+          lastError = 'Le serveur a renvoyé une réponse illisible.';
+          continue;
+        }
+
+        if (data.remark) {
+          lastError = 'Le serveur cartographique est temporairement surchargé.';
+          continue;
+        }
+
+        if (!Array.isArray(data.elements)) {
+          lastError = 'La réponse du serveur ne contient pas de lieux.';
+          continue;
+        }
+
+        elements = data.elements;
         break;
       } catch {
-        // On essaie le serveur de secours.
+        lastError = 'Impossible de joindre le serveur cartographique.';
       }
     }
 
-    if (currentRequest !== requestId.current) return;
+    if (id !== requestId.current) return;
 
-    if (!result) {
+    if (elements === null) {
       setLoadingPlaces(false);
-      setMapMessage('Recherche momentanément indisponible. Réessaie dans un instant.');
+      setMapMessage(lastError);
       return;
     }
 
-    const converted: Place[] = result
-      .map(item => {
-        const tags = item.tags || {};
-        const lat = item.lat ?? item.center?.lat;
-        const lon = item.lon ?? item.center?.lon;
+    const places = toPlaces(elements);
 
-        if (lat === undefined || lon === undefined) return null;
-
-        return {
-          id: item.id,
-          name: getPlaceName(tags),
-          address: getAddress(tags),
-          emoji: getEmoji(tags),
-          people: 0,
-          coords: [lon, lat] as [number, number],
-          announcement: '',
-          kind: getCategory(tags).toUpperCase()
-        };
-      })
-      .filter((place): place is Place => place !== null)
-      .filter(place => place.name !== 'Lieu sans nom')
-      .slice(0, 100);
-
-    setOsmPlaces(converted);
+    setOsmPlaces(places);
     setLoadingPlaces(false);
     setMapMessage(
-      converted.length
-        ? `${converted.length} établissements trouvés dans cette zone.`
-        : 'Aucun établissement trouvé dans cette zone.'
+      places.length
+        ? `${places.length} établissements trouvés dans cette zone.`
+        : 'Aucun établissement nommé trouvé dans cette zone. Essaie un autre quartier.'
     );
   };
 
@@ -351,13 +375,7 @@ export default function App() {
         layers: [{
           id: 'osm',
           type: 'raster',
-          source: 'osm',
-          paint: {
-            'raster-saturation': -0.25,
-            'raster-contrast': 0.08,
-            'raster-brightness-min': 0.08,
-            'raster-brightness-max': 0.95
-          }
+          source: 'osm'
         }]
       },
       center: [2.35, 46.6],
@@ -378,18 +396,17 @@ export default function App() {
     });
 
     instance.on('moveend', () => {
-      if (searchTimer.current) window.clearTimeout(searchTimer.current);
-      searchTimer.current = window.setTimeout(() => {
-        loadPlaces(instance);
-      }, 700);
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => loadPlaces(instance), 900);
     });
 
     return () => {
-      if (searchTimer.current) window.clearTimeout(searchTimer.current);
+      if (timer.current) window.clearTimeout(timer.current);
       placeMarkers.current.forEach(marker => marker.remove());
       personMarkers.current.forEach(marker => marker.remove());
       instance.remove();
       map.current = null;
+      requestId.current++;
     };
   }, [tab]);
 
@@ -400,19 +417,18 @@ export default function App() {
     placeMarkers.current.forEach(marker => marker.remove());
     placeMarkers.current = [];
 
-    const visiblePlaces = osmPlaces.filter(place => {
-      const query = search.trim().toLowerCase();
-      const matchesSearch = !query ||
-        place.name.toLowerCase().includes(query) ||
-        place.address.toLowerCase().includes(query);
+    const visible = osmPlaces.filter(place => {
+      const matchesSearch =
+        place.name.toLowerCase().includes(search.toLowerCase()) ||
+        place.address.toLowerCase().includes(search.toLowerCase());
 
-      const category = getCategoryFromKind(place.kind);
-      const matchesCategory = activeCategory === 'Tout' || category === activeCategory;
+      const matchesCategory =
+        activeCategory === 'Tout' || place.kind === activeCategory;
 
       return matchesSearch && matchesCategory;
     });
 
-    visiblePlaces.forEach(place => {
+    visible.forEach(place => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'map-place-pin';
@@ -426,11 +442,7 @@ export default function App() {
       name.textContent = place.name;
 
       el.append(emoji, name);
-
-      el.addEventListener('click', () => {
-        setSelectedPlace(place);
-        setSelectedListing(null);
-      });
+      el.addEventListener('click', () => setSelectedPlace(place));
 
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat(place.coords)
@@ -450,9 +462,7 @@ export default function App() {
     demoListings.forEach((listing, index) => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = listing.group
-        ? 'map-person-pin map-group-pin'
-        : 'map-person-pin';
+      el.className = listing.group ? 'map-person-pin map-group-pin' : 'map-person-pin';
 
       const avatar = document.createElement('img');
       avatar.src = listing.person.photo;
@@ -462,24 +472,22 @@ export default function App() {
       info.className = 'map-person-info';
 
       const name = document.createElement('strong');
-      name.textContent = listing.group
-        ? `${listing.person.name} + ${listing.count}`
-        : listing.person.name;
+      name.textContent = listing.person.name;
 
-      const activity = document.createElement('small');
-      activity.textContent = 'Démo';
+      const status = document.createElement('small');
+      status.textContent = 'Démo';
 
-      info.append(name, activity);
+      info.append(name, status);
       el.append(avatar, info);
-
       el.addEventListener('click', () => openListing(listing));
 
-      const offset: [number, number][] = [
+      const offsets: [number, number][] = [
         [0.00025, 0.00015],
         [-0.0003, 0.0002],
         [0.00025, -0.0002]
-      ][index % 3];
+      ];
 
+      const offset = offsets[index % offsets.length];
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat([
           listing.place.coords[0] + offset[0],
@@ -491,16 +499,14 @@ export default function App() {
     });
   }, [tab]);
 
-  const getCategoryFromKind = (kind: string) => {
-    const value = kind.toLowerCase();
-    if (value === 'bars') return 'Bars';
-    if (value === 'restaurants') return 'Restaurants';
-    if (value === 'commerces') return 'Commerces';
-    if (value === 'nature') return 'Nature';
-    if (value === 'loisirs') return 'Loisirs';
-    if (value === 'tourisme') return 'Tourisme';
-    return 'Autres';
-  };
+  const filteredPlaces = osmPlaces.filter(place => {
+    const matchesSearch =
+      place.name.toLowerCase().includes(search.toLowerCase()) ||
+      place.address.toLowerCase().includes(search.toLowerCase());
+
+    return matchesSearch &&
+      (activeCategory === 'Tout' || place.kind === activeCategory);
+  });
 
   const nav = [
     { name: 'Découvrir', icon: Flame },
@@ -509,21 +515,13 @@ export default function App() {
     { name: 'Messages', icon: MessageCircle }
   ];
 
-  const filteredPlaces = osmPlaces.filter(place => {
-    const query = search.toLowerCase();
-    return place.name.toLowerCase().includes(query) ||
-      place.address.toLowerCase().includes(query);
-  });
-
   return (
     <main className="app">
       <header className="header">
         <div className="logo">WHY NOT<span>♥</span></div>
         <div className="header-actions">
           <button onClick={() => notify('Notifications bientôt disponibles')}>♧</button>
-          <button onClick={() => notify('Profil bientôt disponible')}>
-            <UserRound />
-          </button>
+          <button onClick={() => notify('Profil bientôt disponible')}><UserRound /></button>
         </div>
       </header>
 
@@ -546,9 +544,7 @@ export default function App() {
       {tab === 'Découvrir' && (
         <section className="discover">
           <div className="welcome">
-            <span className="eyebrow">
-              <Sparkles size={14} /> TON PROCHAIN SOUVENIR COMMENCE ICI
-            </span>
+            <span className="eyebrow"><Sparkles size={14} /> TON PROCHAIN SOUVENIR COMMENCE ICI</span>
             <h1>Et si on<br /><em>sortait ?</em></h1>
             <p>Des gens, des lieux, des rencontres. La soirée t'appartient.</p>
           </div>
@@ -580,10 +576,7 @@ export default function App() {
                   <div className="person-actions">
                     <button className="nope" onClick={() => notify('On passe au profil suivant !')}>✕</button>
                     <button className="star" onClick={() => notify('Profil ajouté aux favoris ⭐')}>★</button>
-                    <button className="like" onClick={() => {
-                      setLiked([...liked, p.id]);
-                      notify(`Tu as aimé le profil de ${p.name} ♥`);
-                    }}>♥</button>
+                    <button className="like" onClick={() => notify(`Tu as aimé le profil de ${p.name} ♥`)}>♥</button>
                   </div>
                 </div>
               </article>
@@ -628,7 +621,7 @@ export default function App() {
               onChange={e => setSearch(e.target.value)}
               placeholder="Rechercher un établissement..."
             />
-            {search && <button onClick={() => setSearch('')} aria-label="Effacer"><X size={16} /></button>}
+            {search && <button onClick={() => setSearch('')}><X size={16} /></button>}
           </div>
 
           <div className="map-filter-row">
@@ -658,7 +651,7 @@ export default function App() {
               navigator.geolocation.getCurrentPosition(
                 pos => map.current?.flyTo({
                   center: [pos.coords.longitude, pos.coords.latitude],
-                  zoom: 14
+                  zoom: 15
                 }),
                 () => notify('Position non accessible. Vérifie les autorisations.')
               );
@@ -668,7 +661,7 @@ export default function App() {
           </div>
 
           <div className="map-status">
-            {loadingPlaces ? <Loader2 size={15} /> : <Navigation size={15} />}
+            {loadingPlaces ? <Loader2 size={16} /> : <Navigation size={16} />}
             <span>{mapMessage}</span>
           </div>
 
@@ -679,9 +672,10 @@ export default function App() {
               <h3>{selectedPlace.emoji} {selectedPlace.name}</h3>
               <p>{selectedPlace.address}</p>
               <small>{selectedPlace.kind}</small>
-              <button className="send-message" onClick={() => {
-                map.current?.flyTo({ center: selectedPlace.coords, zoom: 17 });
-              }}>
+              <button className="send-message" onClick={() => map.current?.flyTo({
+                center: selectedPlace.coords,
+                zoom: 17
+              })}>
                 <Navigation size={16} /> Voir sur la carte
               </button>
             </div>
@@ -697,14 +691,10 @@ export default function App() {
             </div>
 
             {filteredPlaces.slice(0, 30).map(place => (
-              <button
-                className="listing-card"
-                key={place.id}
-                onClick={() => {
-                  setSelectedPlace(place);
-                  map.current?.flyTo({ center: place.coords, zoom: 16 });
-                }}
-              >
+              <button className="listing-card" key={place.id} onClick={() => {
+                setSelectedPlace(place);
+                map.current?.flyTo({ center: place.coords, zoom: 17 });
+              }}>
                 <span className="place-list-emoji">{place.emoji}</span>
                 <div className="listing-copy">
                   <span className="listing-place">{place.kind}</span>
@@ -716,16 +706,13 @@ export default function App() {
             ))}
 
             {!loadingPlaces && filteredPlaces.length === 0 && (
-              <p className="no-results">
-                {mapMessage}
-              </p>
+              <p className="no-results">{mapMessage}</p>
             )}
           </div>
 
           <button className="big-create" onClick={() => setShowCreate(true)}>
             <Plus /> Créer une annonce
           </button>
-
           <p className="osm-credit">Données cartographiques © OpenStreetMap contributors</p>
         </section>
       )}
@@ -785,7 +772,6 @@ export default function App() {
               <h2>{person.name}, {person.age}</h2>
               <span className="modal-status">● {person.status}</span>
               <p>{person.text}</p>
-
               {selectedListing && (
                 <div className="selected-announcement">
                   <strong>{selectedListing.place.emoji} {selectedListing.place.name}</strong>
@@ -796,7 +782,6 @@ export default function App() {
                   )}
                 </div>
               )}
-
               <h3>Tu lui écris quoi ? 💬</h3>
               <div className="message-options">
                 {messages.map(m => (
