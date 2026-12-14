@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import {
@@ -19,17 +20,16 @@ type Person = {
   color: string;
 };
 
-// Un établissement = UN identifiant + UNE seule position de référence
 type Place = {
   id: string;
   name: string;
   address: string;
   emoji: string;
-  coords: [number, number]; // [longitude, latitude]
+  coords: [number, number];
   kind: string;
+  sourceType?: string;
 };
 
-// Un profil est relié à l'établissement uniquement par placeId
 type Listing = {
   id: number;
   personId: number;
@@ -159,7 +159,6 @@ const demoListings: Listing[] = [
   }
 ];
 
-// Regroupement des profils par établissement
 const listingsByPlace = new Map<string, Listing[]>();
 demoListings.forEach(listing => {
   const list = listingsByPlace.get(listing.placeId) ?? [];
@@ -200,10 +199,7 @@ function getCategory(tags: Record<string, string>) {
 
   if (tags.shop) return 'Commerces';
 
-  if (
-    ['park', 'beach', 'garden']
-      .some(value => values.includes(value))
-  ) return 'Nature';
+  if (['park', 'beach', 'garden'].some(value => values.includes(value))) return 'Nature';
 
   if (tags.leisure || tags.sport || tags.amenity === 'cinema') return 'Loisirs';
 
@@ -247,26 +243,27 @@ function convertOSM(elements: OSMElement[]): Place[] {
   return elements
     .map(item => {
       const tags = item.tags || {};
+
+      // Un node possède ses propres coordonnées GPS.
+      // Un way ou une relation peut n'avoir qu'un centre géométrique approximatif.
       const lat = item.lat ?? item.center?.lat;
       const lon = item.lon ?? item.center?.lon;
 
       if (lat === undefined || lon === undefined) return null;
 
       return {
-        // type + id : évite toute collision (un node et un way peuvent avoir le même numéro)
         id: `osm-${item.type ?? 'x'}-${item.id}`,
         name: getName(tags),
         address: getAddress(tags),
         emoji: getEmoji(tags),
         coords: [lon, lat] as [number, number],
-        kind: getCategory(tags)
+        kind: getCategory(tags),
+        sourceType: item.type
       };
     })
     .filter((place): place is Place => place !== null)
     .filter(place => place.name !== 'Lieu sans nom');
 }
-
-// ---------- Fusion démo / OpenStreetMap sans doublon ----------
 
 function normalizeName(name: string) {
   return name
@@ -287,35 +284,63 @@ function distanceMeters(a: [number, number], b: [number, number]) {
 }
 
 /**
- * Si un lieu de démo existe aussi dans OpenStreetMap (même nom, à moins de 400 m),
- * on garde UN SEUL lieu : l'identifiant de démo (pour les profils)
- * avec la position réelle d'OpenStreetMap. Le doublon OSM est supprimé.
+ * IMPORTANT :
+ * Les coordonnées des lieux de démonstration ne sont jamais utilisées
+ * pour placer une épingle sur la carte.
+ *
+ * Un lieu de démonstration n'est conservé que si OpenStreetMap fournit
+ * une correspondance de nom à proximité. La position affichée vient alors
+ * exclusivement des données OpenStreetMap.
+ *
+ * Lorsqu'un node existe, il est préféré au centre d'un way ou d'une relation.
  */
 function mergePlaces(osm: Place[]): Place[] {
   const used = new Set<string>();
 
-  const demo = demoPlaces.map(place => {
-    const match = osm.find(
-      other =>
+  const verifiedDemo = demoPlaces.flatMap(place => {
+    const candidates = osm
+      .filter(other =>
         !used.has(other.id) &&
         normalizeName(other.name) === normalizeName(place.name) &&
         distanceMeters(other.coords, place.coords) < 400
-    );
+      )
+      .sort((a, b) => {
+        // Préférer les coordonnées d'un node, qui sont un point GPS explicite.
+        const priorityA = a.sourceType === 'node' ? 0 : 1;
+        const priorityB = b.sourceType === 'node' ? 0 : 1;
 
-    if (!match) return place;
+        if (priorityA !== priorityB) return priorityA - priorityB;
+
+        return distanceMeters(a.coords, place.coords) -
+          distanceMeters(b.coords, place.coords);
+      });
+
+    const match = candidates[0];
+
+    // Aucune correspondance fiable : ne pas afficher la position fictive.
+    if (!match) return [];
 
     used.add(match.id);
-    return { ...place, coords: match.coords };
+
+    return [{
+      ...place,
+      address: match.address !== 'Adresse non renseignée'
+        ? match.address
+        : place.address,
+      coords: match.coords,
+      sourceType: match.sourceType
+    }];
   });
 
   const seen = new Set<string>();
+
   const others = osm.filter(place => {
     if (used.has(place.id) || seen.has(place.id)) return false;
     seen.add(place.id);
     return true;
   });
 
-  return [...demo, ...others];
+  return [...verifiedDemo, ...others];
 }
 
 function buildQuery(bounds: maplibregl.LngLatBounds) {
@@ -369,7 +394,6 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2800);
   };
 
-  // Liste unique des établissements (démo + OSM, sans doublon)
   const allPlaces = useMemo(() => mergePlaces(osmPlaces), [osmPlaces]);
 
   const placesById = useMemo(
@@ -405,6 +429,8 @@ export default function App() {
 
   const loadPlaces = async (instance: maplibregl.Map) => {
     if (instance.getZoom() < 12) {
+      requestId.current++;
+      setOsmPlaces([]);
       setMapMessage('Zoome davantage sur une ville pour charger les établissements.');
       setLoadingPlaces(false);
       return;
@@ -415,6 +441,8 @@ export default function App() {
     const lonSpan = bounds.getEast() - bounds.getWest();
 
     if (latSpan > 0.6 || lonSpan > 0.8) {
+      requestId.current++;
+      setOsmPlaces([]);
       setMapMessage('Zoome un peu plus pour charger les lieux de ce quartier.');
       setLoadingPlaces(false);
       return;
@@ -486,6 +514,8 @@ export default function App() {
     if (id !== requestId.current) return;
 
     if (elements === null) {
+      // Ne pas conserver les anciennes épingles si la nouvelle recherche échoue.
+      setOsmPlaces([]);
       setLoadingPlaces(false);
       setMapMessage(lastError);
       return;
@@ -502,7 +532,6 @@ export default function App() {
     );
   };
 
-  // Création et destruction de la carte
   useEffect(() => {
     if (tab !== 'Carte' || !mapContainer.current || map.current) return;
 
@@ -568,8 +597,6 @@ export default function App() {
     };
   }, [tab]);
 
-  // UN SEUL marqueur par établissement.
-  // Les profils présents sont affichés DANS ce marqueur : même coordonnées, aucun décalage.
   useEffect(() => {
     const instance = map.current;
 
@@ -581,8 +608,6 @@ export default function App() {
     filteredPlaces.forEach(place => {
       const listings = listingsByPlace.get(place.id) ?? [];
 
-      // Élément racine : MapLibre le positionne avec un transform.
-      // On ne met donc AUCUN style de transform dessus (le survol est sur le bouton interne).
       const wrap = document.createElement('div');
       wrap.className = 'map-marker-wrap';
       if (listings.length > 0) wrap.style.zIndex = '2';
@@ -604,7 +629,6 @@ export default function App() {
       if (listings.length > 0) {
         const total = listings.reduce((sum, item) => sum + item.count, 0);
 
-        // Avatars uniques (3 maximum) regroupés dans la même bulle
         const uniquePeople = Array.from(
           new Set(listings.map(item => item.personId))
         )
@@ -635,7 +659,8 @@ export default function App() {
 
       const marker = new maplibregl.Marker({
         element: wrap,
-        anchor: 'bottom'
+        // Le point GPS correspond au centre de la bulle.
+        anchor: 'center'
       })
         .setLngLat(place.coords)
         .addTo(instance);
