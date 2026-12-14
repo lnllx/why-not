@@ -28,6 +28,8 @@ type Place = {
   coords: [number, number];
   kind: string;
   sourceType?: string;
+  isDemo?: boolean;
+  locationVerified?: boolean;
 };
 
 type Listing = {
@@ -83,46 +85,62 @@ const people: Person[] = [
 
 const peopleById = new Map<number, Person>(people.map(p => [p.id, p]));
 
+/*
+ * Lieux de démonstration.
+ * Leurs coordonnées historiques sont conservées uniquement pour la démo.
+ * Elles ne sont plus utilisées pour identifier ou déplacer un établissement OSM.
+ * Elles ne doivent pas être considérées comme des adresses vérifiées.
+ */
 const demoPlaces: Place[] = [
   {
     id: 'demo-barrel',
     name: 'The Barrel',
-    address: 'Carré d’Or, Cannes',
+    address: 'Position de démonstration — adresse non vérifiée',
     emoji: '🍸',
     coords: [7.0236, 43.5527],
-    kind: 'Bars'
+    kind: 'Bars',
+    isDemo: true,
+    locationVerified: false
   },
   {
     id: 'demo-morrisons',
     name: 'Morrison’s',
-    address: 'Centre-ville, Cannes',
+    address: 'Position de démonstration — adresse non vérifiée',
     emoji: '🍻',
     coords: [7.0198, 43.5535],
-    kind: 'Bars'
+    kind: 'Bars',
+    isDemo: true,
+    locationVerified: false
   },
   {
     id: 'demo-la-mome',
     name: 'La Môme',
-    address: 'Rue Florian, Cannes',
+    address: 'Position de démonstration — adresse non vérifiée',
     emoji: '🥂',
     coords: [7.0261, 43.5514],
-    kind: 'Restaurants'
+    kind: 'Restaurants',
+    isDemo: true,
+    locationVerified: false
   },
   {
     id: 'demo-bowling',
     name: 'Bowling de Cannes',
-    address: 'Cannes',
+    address: 'Position de démonstration — adresse non vérifiée',
     emoji: '🎳',
     coords: [7.0125, 43.5652],
-    kind: 'Loisirs'
+    kind: 'Loisirs',
+    isDemo: true,
+    locationVerified: false
   },
   {
     id: 'demo-plage-314',
     name: 'Plage 3.14',
-    address: 'Croisette, Cannes',
+    address: 'Position de démonstration — adresse non vérifiée',
     emoji: '🌊',
     coords: [7.0345, 43.5504],
-    kind: 'Nature'
+    kind: 'Nature',
+    isDemo: true,
+    locationVerified: false
   }
 ];
 
@@ -239,98 +257,70 @@ function getAddress(tags: Record<string, string>) {
     'Adresse non renseignée';
 }
 
+/*
+ * Conversion OSM prudente :
+ * - seuls les nodes sont utilisés comme points ;
+ * - les centres de ways et relations sont exclus ;
+ * - une adresse absente reste absente ;
+ * - aucune adresse de démonstration n'est réutilisée.
+ *
+ * Attention : un node OSM n'est pas une garantie absolue de précision
+ * de l'entrée du commerce. Il s'agit de la position enregistrée dans OSM.
+ */
 function convertOSM(elements: OSMElement[]): Place[] {
   return elements
     .map(item => {
       const tags = item.tags || {};
-      const lat = item.lat ?? item.center?.lat;
-      const lon = item.lon ?? item.center?.lon;
 
-      if (lat === undefined || lon === undefined) return null;
+      if (item.type !== 'node') return null;
+
+      const lat = item.lat;
+      const lon = item.lon;
+
+      if (
+        lat === undefined ||
+        lon === undefined ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        lat < -90 ||
+        lat > 90 ||
+        lon < -180 ||
+        lon > 180
+      ) return null;
+
+      const address = getAddress(tags);
 
       return {
-        id: `osm-${item.type ?? 'x'}-${item.id}`,
+        id: `osm-${item.type}-${item.id}`,
         name: getName(tags),
-        address: getAddress(tags),
+        address,
         emoji: getEmoji(tags),
         coords: [lon, lat] as [number, number],
         kind: getCategory(tags),
-        sourceType: item.type
+        sourceType: item.type,
+        isDemo: false,
+        locationVerified: false
       };
     })
     .filter((place): place is Place => place !== null)
     .filter(place => place.name !== 'Lieu sans nom');
 }
 
-function normalizeName(name: string) {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '');
-}
-
-function distanceMeters(a: [number, number], b: [number, number]) {
-  const rad = Math.PI / 180;
-  const dLat = (b[1] - a[1]) * rad;
-  const dLon = (b[0] - a[0]) * rad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-}
-
-/**
- * On garde les lieux et les identifiants de démonstration pour préserver
- * les bulles et les profils. Si OSM trouve le même établissement à proximité,
- * ses coordonnées remplacent les coordonnées de démonstration.
- *
- * Les nodes sont préférés aux centres de ways et de relations.
+/*
+ * Aucun rapprochement flou.
+ * Les identifiants OSM et les identifiants de démo restent séparés.
  */
 function mergePlaces(osm: Place[]): Place[] {
-  const used = new Set<string>();
+  const uniqueOSM = new Map<string, Place>();
 
-  const demo = demoPlaces.map(place => {
-    const candidates = osm
-      .filter(other =>
-        !used.has(other.id) &&
-        normalizeName(other.name) === normalizeName(place.name) &&
-        distanceMeters(other.coords, place.coords) < 400
-      )
-      .sort((a, b) => {
-        const priorityA = a.sourceType === 'node' ? 0 : 1;
-        const priorityB = b.sourceType === 'node' ? 0 : 1;
-
-        if (priorityA !== priorityB) return priorityA - priorityB;
-
-        return distanceMeters(a.coords, place.coords) -
-          distanceMeters(b.coords, place.coords);
-      });
-
-    const match = candidates[0];
-
-    if (!match) return place;
-
-    used.add(match.id);
-
-    return {
-      ...place,
-      coords: match.coords,
-      address: match.address !== 'Adresse non renseignée'
-        ? match.address
-        : place.address
-    };
+  osm.forEach(place => {
+    uniqueOSM.set(place.id, place);
   });
 
-  const seen = new Set<string>();
-
-  const others = osm.filter(place => {
-    if (used.has(place.id) || seen.has(place.id)) return false;
-    seen.add(place.id);
-    return true;
-  });
-
-  return [...demo, ...others];
+  return [
+    ...demoPlaces,
+    ...Array.from(uniqueOSM.values())
+  ];
 }
 
 function buildQuery(bounds: maplibregl.LngLatBounds) {
@@ -344,15 +334,15 @@ function buildQuery(bounds: maplibregl.LngLatBounds) {
   return `
     [out:json][timeout:35];
     (
-      nwr["name"]["amenity"](${box});
-      nwr["name"]["shop"](${box});
-      nwr["name"]["leisure"](${box});
-      nwr["name"]["tourism"](${box});
-      nwr["name"]["historic"](${box});
-      nwr["name"]["sport"](${box});
-      nwr["name"]["craft"](${box});
+      node["name"]["amenity"](${box});
+      node["name"]["shop"](${box});
+      node["name"]["leisure"](${box});
+      node["name"]["tourism"](${box});
+      node["name"]["historic"](${box});
+      node["name"]["sport"](${box});
+      node["name"]["craft"](${box});
     );
-    out center tags;
+    out body;
   `;
 }
 
@@ -464,12 +454,12 @@ export default function App() {
           signal: controller.signal
         });
 
-        const body = await response.text();
-
         if (!response.ok) {
           lastError = `Serveur temporairement indisponible (${response.status}).`;
           continue;
         }
+
+        const body = await response.text();
 
         let data: { elements?: OSMElement[]; remark?: string };
 
@@ -502,10 +492,10 @@ export default function App() {
     if (id !== requestId.current) return;
 
     if (elements === null) {
-      // On conserve les dernières données OSM déjà chargées.
-      // Les bulles de démonstration restent également visibles.
       setLoadingPlaces(false);
-      setMapMessage(lastError);
+      setMapMessage(
+        `${lastError} Les derniers résultats disponibles sont conservés.`
+      );
       return;
     }
 
@@ -515,8 +505,8 @@ export default function App() {
 
     setMapMessage(
       places.length > 0
-        ? `${places.length} établissements trouvés dans cette zone.`
-        : 'Aucun établissement nommé trouvé dans cette zone. Les lieux de démonstration restent visibles.'
+        ? `${places.length} établissements OSM trouvés. Les adresses peuvent être incomplètes.`
+        : 'Aucun établissement OSM avec un point précis trouvé dans cette zone. Les lieux de démonstration restent séparés.'
     );
   };
 
@@ -613,6 +603,13 @@ export default function App() {
       name.textContent = place.name;
 
       el.append(emoji, name);
+
+      if (place.isDemo) {
+        const demoLabel = document.createElement('span');
+        demoLabel.className = 'place-pin-count';
+        demoLabel.textContent = 'DÉMO · POSITION APPROXIMATIVE';
+        el.append(demoLabel);
+      }
 
       if (listings.length > 0) {
         const total = listings.reduce((sum, item) => sum + item.count, 0);
@@ -848,7 +845,17 @@ export default function App() {
 
               <span className="eyebrow">📍 ÉTABLISSEMENT</span>
               <h3>{selectedPlace.emoji} {selectedPlace.name}</h3>
-              <p>{selectedPlace.address}</p>
+              <p>
+                {selectedPlace.isDemo
+                  ? 'Position de démonstration — adresse et coordonnées non vérifiées.'
+                  : selectedPlace.address}
+              </p>
+              {!selectedPlace.isDemo && selectedPlace.address === 'Adresse non renseignée' && (
+                <small>Adresse non disponible dans les données OpenStreetMap.</small>
+              )}
+              {selectedPlace.isDemo && (
+                <small>Ce lieu est fictif et sert uniquement à illustrer les profils de démonstration.</small>
+              )}
               <small>{selectedPlace.kind}</small>
 
               <h3>Personnes sur WHY NOT</h3>
@@ -906,7 +913,11 @@ export default function App() {
                 <div className="listing-copy">
                   <span className="listing-place">{place.kind}</span>
                   <strong>{place.name}</strong>
-                  <small>{place.address}</small>
+                  <small>
+                    {place.isDemo
+                      ? 'Position de démonstration — non vérifiée'
+                      : place.address}
+                  </small>
                 </div>
                 <span className="listing-arrow">›</span>
               </button>
@@ -997,7 +1008,11 @@ export default function App() {
                 <div className="selected-announcement">
                   <strong>{selectedListingPlace.emoji} {selectedListingPlace.name}</strong>
                   <p>{selectedListing.message}</p>
-                  <small>{selectedListingPlace.address}</small>
+                  <small>
+                    {selectedListingPlace.isDemo
+                      ? 'Lieu de démonstration — position non vérifiée'
+                      : selectedListingPlace.address}
+                  </small>
                   {selectedListing.group && (
                     <span className="group-badge">
                       <Users size={13} /> Groupe de démonstration
