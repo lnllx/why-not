@@ -90,7 +90,7 @@ const people: Person[] = [
     city: 'Cannes',
     status: 'Disponible maintenant',
     text: 'Un verre, de la musique et de nouvelles rencontres ✨',
-    photo: 'https://images.unsplash.com/photo-1671116809491-2f4d3dc81bcc?auto=format&fit=crop&w=900&q=85',
+    photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=85',
     color: 'pink'
   },
   {
@@ -110,7 +110,7 @@ const people: Person[] = [
     city: 'Cannes',
     status: 'Disponible ce soir',
     text: 'Toujours partante pour une nouvelle aventure 🌴',
-    photo: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=900&q=85',
+    photo: 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?auto=format&fit=crop&w=900&q=85',
     color: 'purple'
   }
 ];
