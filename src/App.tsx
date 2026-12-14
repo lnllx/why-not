@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import {
   Flame, MapPin, CalendarDays, MessageCircle, UserRound,
   X, Send, Sparkles, Plus, Search, Users, LocateFixed,
-  Navigation, Loader2
+  Navigation, Loader2, Music2, Heart, ArrowLeft, Smile
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
@@ -18,6 +18,20 @@ type Person = {
   text: string;
   photo: string;
   color: string;
+};
+
+type ProfileDetails = {
+  relationship: string;
+  lookingFor: string;
+  interests: string[];
+  artists: string[];
+  lastSong: string;
+  lastArtist: string;
+  mood: string;
+  drink: string;
+  languages: string[];
+  funFacts: string[];
+  icebreaker: string;
 };
 
 type Place = {
@@ -48,6 +62,24 @@ type OSMElement = {
   lon?: number;
   center?: { lat: number; lon: number };
   tags?: Record<string, string>;
+};
+
+type ChatMessage = {
+  id: number;
+  fromMe: boolean;
+  text: string;
+  time: string;
+};
+
+type DemoConversation = {
+  id: number;
+  personId: number;
+  name: string;
+  subtitle: string;
+  preview: string;
+  time: string;
+  unread: number;
+  messages: ChatMessage[];
 };
 
 const people: Person[] = [
@@ -83,14 +115,94 @@ const people: Person[] = [
   }
 ];
 
-const peopleById = new Map<number, Person>(people.map(p => [p.id, p]));
+const chatOnlyPeople: Person[] = [
+  {
+    id: 4,
+    name: 'Sarah',
+    age: 26,
+    city: 'Cannes',
+    status: 'À La Môme ce soir',
+    text: 'Un bon dîner, un verre et de belles rencontres 🥂',
+    photo: 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?w=800',
+    color: 'pink'
+  }
+];
 
-/*
- * Lieux de démonstration.
- * Leurs coordonnées historiques sont conservées uniquement pour la démo.
- * Elles ne sont plus utilisées pour identifier ou déplacer un établissement OSM.
- * Elles ne doivent pas être considérées comme des adresses vérifiées.
- */
+const peopleById = new Map<number, Person>(
+  [...people, ...chatOnlyPeople].map(p => [p.id, p])
+);
+
+const profileDetails: Record<number, ProfileDetails> = {
+  1: {
+    relationship: 'Célibataire',
+    lookingFor: 'Je laisse la vie faire ✨',
+    interests: ['Voyages ✈️', 'Musique 🎶', 'Plage 🏖️', 'Danse 💃', 'Cocktails 🍸'],
+    artists: ['Dua Lipa', 'David Guetta', 'The Weeknd'],
+    lastSong: 'Houdini',
+    lastArtist: 'Dua Lipa',
+    mood: 'Envie de sortir et de rencontrer du monde',
+    drink: 'Un bon spritz 🍹',
+    languages: ['Français', 'Anglais'],
+    funFacts: [
+      'Mon plaisir coupable : danser dans ma cuisine.',
+      'Mon rendez-vous idéal : un verre face à la mer.',
+      'Je peux parler de voyages pendant des heures.'
+    ],
+    icebreaker: 'Tu connais un endroit sympa pour écouter de la musique à Cannes ?'
+  },
+  2: {
+    relationship: 'Célibataire',
+    lookingFor: 'Faire de belles rencontres 💗',
+    interests: ['Restaurants 🍝', 'Mode 👗', 'Voyages 🌍', 'Concerts 🎤', 'Sport 🏄‍♀️'],
+    artists: ['Angèle', 'Bad Bunny', 'Aya Nakamura'],
+    lastSong: 'La Fama',
+    lastArtist: 'Rosalía',
+    mood: 'Partante pour une soirée improvisée',
+    drink: 'Un mojito 🍃',
+    languages: ['Français', 'Anglais', 'Espagnol'],
+    funFacts: [
+      'Je choisis toujours le dessert en premier.',
+      'Mon prochain voyage : les Baléares.',
+      'Je suis imbattable au blind test.'
+    ],
+    icebreaker: 'Tu es plutôt soirée dansante ou terrasse au bord de mer ?'
+  },
+  3: {
+    relationship: 'Célibataire',
+    lookingFor: 'Ouverte aux rencontres',
+    interests: ['Soleil ☀️', 'Gastronomie 🍽️', 'Photographie 📸', 'Nature 🌿', 'Apéros 🥂'],
+    artists: ['Jungle', 'Calvin Harris', 'Charlotte Cardin'],
+    lastSong: 'Ain’t Nobody',
+    lastArtist: 'Jungle',
+    mood: 'Envie de profiter de la soirée',
+    drink: 'Un verre de rosé bien frais',
+    languages: ['Français', 'Anglais'],
+    funFacts: [
+      'Je ne dis jamais non à une glace.',
+      'J’adore découvrir des petits restaurants.',
+      'Je préfère les plans improvisés.'
+    ],
+    icebreaker: 'Tu as une bonne adresse de glacier dans le coin ?'
+  },
+  4: {
+    relationship: 'Célibataire',
+    lookingFor: 'Je laisse la vie faire ✨',
+    interests: ['Restaurants 🍝', 'Voyages ✈️', 'Musique 🎧', 'Coucher de soleil 🌅', 'Mode 👠'],
+    artists: ['David Guetta', 'Bad Bunny', 'Angèle'],
+    lastSong: 'Unholy',
+    lastArtist: 'Sam Smith',
+    mood: 'Un dîner qui se prolonge autour d’un verre',
+    drink: 'Un espresso martini ☕',
+    languages: ['Français', 'Anglais', 'Italien'],
+    funFacts: [
+      'Mon plaisir coupable : les frites à minuit.',
+      'Mon rendez-vous idéal : un verre face à la mer.',
+      'Mon prochain voyage : l’Italie 🇮🇹.'
+    ],
+    icebreaker: 'Tu connais un joli bar pour continuer la soirée ?'
+  }
+};
+
 const demoPlaces: Place[] = [
   {
     id: 'demo-barrel',
@@ -184,7 +296,7 @@ demoListings.forEach(listing => {
   listingsByPlace.set(listing.placeId, list);
 });
 
-const messages = [
+const quickMessages = [
   'Je peux être là dans 10 min ! ⚡',
   'On se rejoint ? 😉',
   'Je paie le premier verre 🍸',
@@ -193,6 +305,102 @@ const messages = [
   'On fait connaissance ? ✨',
   'Ça vous dit de sortir ? 🎉',
   'Je vous retrouve là-bas !'
+];
+
+const initialConversations: DemoConversation[] = [
+  {
+    id: 1,
+    personId: 1,
+    name: 'Luna',
+    subtitle: 'The Barrel · En ligne',
+    preview: 'Ouiii, pas de souci ! On t’attend 😘',
+    time: '21:18',
+    unread: 1,
+    messages: [
+      {
+        id: 1,
+        fromMe: false,
+        text: 'Salut ! Vous êtes toujours au Morrison’s ? 😊',
+        time: '21:15'
+      },
+      {
+        id: 2,
+        fromMe: true,
+        text: 'Je paie mon verre et je vous rejoins ! 🍸',
+        time: '21:17'
+      },
+      {
+        id: 3,
+        fromMe: false,
+        text: 'Ouiii, pas de souci ! On t’attend 😘',
+        time: '21:18'
+      }
+    ]
+  },
+  {
+    id: 2,
+    personId: 3,
+    name: 'Chloé & Emma',
+    subtitle: 'En soirée · En ligne',
+    preview: 'Hâte de vous rencontrer ! 😍',
+    time: '21:24',
+    unread: 2,
+    messages: [
+      {
+        id: 1,
+        fromMe: true,
+        text: 'Salut ! Je suis avec mon ami, on peut vous rejoindre ? C’est quoi vos plans de ce soir ? 😊',
+        time: '21:19'
+      },
+      {
+        id: 2,
+        fromMe: false,
+        text: 'Coucou !! On finit notre dernier verre, vous pouvez nous rejoindre !',
+        time: '21:21'
+      },
+      {
+        id: 3,
+        fromMe: false,
+        text: 'Ou alors on peut se retrouver au glacier de la Croisette dans 20 min ! 🍦',
+        time: '21:22'
+      },
+      {
+        id: 4,
+        fromMe: true,
+        text: 'Trop bonne idée !! On arrive 😍 Hâte de vous rencontrer !',
+        time: '21:24'
+      }
+    ]
+  },
+  {
+    id: 3,
+    personId: 4,
+    name: 'Sarah',
+    subtitle: 'La Môme · En ligne',
+    preview: 'Mon amie nous rejoint aussi !',
+    time: '21:31',
+    unread: 0,
+    messages: [
+      {
+        id: 1,
+        fromMe: true,
+        text: 'Salut ! J’ai vu que tu étais à La Môme 😊 Tu as quelque chose de prévu après ton repas ?',
+        time: '21:28'
+      },
+      {
+        id: 2,
+        fromMe: false,
+        text: 'Coucou ! Rejoins-moi au bar, on fera connaissance là-bas 😉',
+        time: '21:30'
+      },
+      {
+        id: 3,
+        fromMe: false,
+        text: 'Mon amie nous rejoint aussi !',
+        time: '21:31'
+      }
+    ]
+  }
 ];
 
 const categories = [
@@ -257,16 +465,6 @@ function getAddress(tags: Record<string, string>) {
     'Adresse non renseignée';
 }
 
-/*
- * Conversion OSM prudente :
- * - seuls les nodes sont utilisés comme points ;
- * - les centres de ways et relations sont exclus ;
- * - une adresse absente reste absente ;
- * - aucune adresse de démonstration n'est réutilisée.
- *
- * Attention : un node OSM n'est pas une garantie absolue de précision
- * de l'entrée du commerce. Il s'agit de la position enregistrée dans OSM.
- */
 function convertOSM(elements: OSMElement[]): Place[] {
   return elements
     .map(item => {
@@ -288,12 +486,10 @@ function convertOSM(elements: OSMElement[]): Place[] {
         lon > 180
       ) return null;
 
-      const address = getAddress(tags);
-
       return {
         id: `osm-${item.type}-${item.id}`,
         name: getName(tags),
-        address,
+        address: getAddress(tags),
         emoji: getEmoji(tags),
         coords: [lon, lat] as [number, number],
         kind: getCategory(tags),
@@ -306,10 +502,6 @@ function convertOSM(elements: OSMElement[]): Place[] {
     .filter(place => place.name !== 'Lieu sans nom');
 }
 
-/*
- * Aucun rapprochement flou.
- * Les identifiants OSM et les identifiants de démo restent séparés.
- */
 function mergePlaces(osm: Place[]): Place[] {
   const uniqueOSM = new Map<string, Place>();
 
@@ -317,10 +509,7 @@ function mergePlaces(osm: Place[]): Place[] {
     uniqueOSM.set(place.id, place);
   });
 
-  return [
-    ...demoPlaces,
-    ...Array.from(uniqueOSM.values())
-  ];
+  return [...demoPlaces, ...Array.from(uniqueOSM.values())];
 }
 
 function buildQuery(bounds: maplibregl.LngLatBounds) {
@@ -346,9 +535,140 @@ function buildQuery(bounds: maplibregl.LngLatBounds) {
   `;
 }
 
+const chatStyles: Record<string, React.CSSProperties> = {
+  page: {
+    padding: '4px 0 25px'
+  },
+  conversation: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    padding: '13px 12px',
+    marginBottom: 9,
+    border: '1px solid #87406f',
+    borderRadius: 18,
+    background: 'linear-gradient(125deg,#4a1646,#2d1036)',
+    color: 'white',
+    textAlign: 'left'
+  },
+  avatar: {
+    width: 57,
+    height: 57,
+    borderRadius: '50%',
+    objectFit: 'cover',
+    border: '2px solid #ff72aa',
+    flexShrink: 0
+  },
+  chatPanel: {
+    overflow: 'hidden',
+    borderRadius: 22,
+    border: '1px solid #914781',
+    background: '#2d1036',
+    marginTop: 10
+  },
+  chatHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    padding: 13,
+    background: '#45113f',
+    borderBottom: '1px solid #87406f'
+  },
+  chatMessages: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 11,
+    padding: 14,
+    minHeight: 290,
+    maxHeight: 430,
+    overflowY: 'auto'
+  },
+  bubbleReceived: {
+    alignSelf: 'flex-start',
+    maxWidth: '87%',
+    padding: '11px 13px',
+    borderRadius: '17px 17px 17px 5px',
+    background: '#71305D',
+    color: '#fff',
+    fontSize: 13,
+    lineHeight: 1.45,
+    whiteSpace: 'pre-wrap'
+  },
+  bubbleSent: {
+    alignSelf: 'flex-end',
+    maxWidth: '87%',
+    padding: '11px 13px',
+    borderRadius: '17px 17px 5px 17px',
+    background: 'linear-gradient(120deg,#f13b83,#a83fe0)',
+    color: '#fff',
+    fontSize: 13,
+    lineHeight: 1.45,
+    whiteSpace: 'pre-wrap'
+  },
+  time: {
+    display: 'block',
+    marginTop: 5,
+    fontSize: 9,
+    opacity: .7,
+    textAlign: 'right'
+  },
+  composer: {
+    display: 'flex',
+    gap: 8,
+    alignItems: 'center',
+    padding: 11,
+    borderTop: '1px solid #70416C',
+    background: '#351033'
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    padding: '12px 14px',
+    border: '1px solid #87406f',
+    borderRadius: 25,
+    background: '#200821',
+    color: 'white',
+    outline: 'none'
+  },
+  send: {
+    width: 43,
+    height: 43,
+    flexShrink: 0,
+    display: 'grid',
+    placeItems: 'center',
+    border: 0,
+    borderRadius: '50%',
+    background: 'linear-gradient(120deg,#ff3c89,#a83fe0)',
+    color: 'white'
+  },
+  profileSection: {
+    padding: 13,
+    borderRadius: 15,
+    background: '#491344',
+    marginTop: 12
+  },
+  chips: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginTop: 9
+  },
+  chip: {
+    display: 'inline-block',
+    padding: '7px 10px',
+    borderRadius: 20,
+    background: '#71305D',
+    color: '#fff0f8',
+    fontSize: 11,
+    fontWeight: 700
+  }
+};
+
 export default function App() {
   const [tab, setTab] = useState('Découvrir');
   const [person, setPerson] = useState<Person | null>(null);
+  const [profileOnly, setProfileOnly] = useState(false);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [message, setMessage] = useState('');
@@ -362,12 +682,16 @@ export default function App() {
     'Zoome sur une ville pour découvrir les établissements.'
   );
   const [mapReady, setMapReady] = useState(false);
+  const [conversations, setConversations] = useState<DemoConversation[]>(initialConversations);
+  const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
+  const [chatDraft, setChatDraft] = useState('');
 
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const placeMarkers = useRef<maplibregl.Marker[]>([]);
   const requestId = useRef(0);
   const timer = useRef<number | null>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   const notify = (text: string) => {
     setToast(text);
@@ -396,11 +720,77 @@ export default function App() {
     [allPlaces, search, activeCategory]
   );
 
+  const activeConversation = conversations.find(
+    conversation => conversation.id === activeConversationId
+  ) ?? null;
+
   const openListing = (listing: Listing) => {
     setSelectedListing(listing);
     setSelectedPlace(null);
     setPerson(peopleById.get(listing.personId) ?? null);
+    setProfileOnly(false);
     setMessage('');
+  };
+
+  const openProfile = (personId: number) => {
+    const selectedPerson = peopleById.get(personId);
+    if (!selectedPerson) return;
+    setPerson(selectedPerson);
+    setProfileOnly(true);
+    setSelectedListing(null);
+    setMessage('');
+  };
+
+  const closePersonModal = () => {
+    setPerson(null);
+    setSelectedListing(null);
+    setProfileOnly(false);
+  };
+
+  const openConversation = (conversationId: number) => {
+    setActiveConversationId(conversationId);
+    setConversations(current =>
+      current.map(conversation =>
+        conversation.id === conversationId
+          ? { ...conversation, unread: 0 }
+          : conversation
+      )
+    );
+  };
+
+  const sendChatMessage = () => {
+    if (!chatDraft.trim() || !activeConversationId) return;
+
+    const text = chatDraft.trim();
+    const now = new Date();
+    const time = now.toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    setConversations(current =>
+      current.map(conversation =>
+        conversation.id === activeConversationId
+          ? {
+              ...conversation,
+              preview: text,
+              time,
+              messages: [
+                ...conversation.messages,
+                {
+                  id: Date.now(),
+                  fromMe: true,
+                  text,
+                  time
+                }
+              ]
+            }
+          : conversation
+      )
+    );
+
+    setChatDraft('');
+    notify('Message ajouté à la conversation de démonstration');
   };
 
   const selectedListingPlace = selectedListing
@@ -658,6 +1048,10 @@ export default function App() {
     };
   }, [mapReady, tab, filteredPlaces]);
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeConversation?.messages.length, activeConversationId]);
+
   const nav = [
     { name: 'Découvrir', icon: Flame },
     { name: 'Carte', icon: MapPin },
@@ -668,6 +1062,9 @@ export default function App() {
   const selectedPlaceListings = selectedPlace
     ? listingsByPlace.get(selectedPlace.id) ?? []
     : [];
+
+  const activePerson = person;
+  const activeProfile = activePerson ? profileDetails[activePerson.id] : undefined;
 
   return (
     <main className="app">
@@ -689,7 +1086,10 @@ export default function App() {
             <button
               key={item.name}
               className={tab === item.name ? 'tab active' : 'tab'}
-              onClick={() => setTab(item.name)}
+              onClick={() => {
+                setTab(item.name);
+                setActiveConversationId(null);
+              }}
             >
               <Icon size={20} />
               <span>{item.name}</span>
@@ -723,6 +1123,7 @@ export default function App() {
                   setPerson(p);
                   setSelectedListing(null);
                   setSelectedPlace(null);
+                  setProfileOnly(false);
                   setMessage('');
                 }}>
                   <img src={p.photo} alt={`Portrait de ${p.name}`} />
@@ -970,12 +1371,244 @@ export default function App() {
           <span className="eyebrow">💌 LES PREMIERS MOTS</span>
           <h1>Ça commence<br /><em>par un hello.</em></h1>
 
-          <div className="empty-messages">
-            <div>💬</div>
-            <h2>Ta prochaine rencontre est peut-être ici.</h2>
-            <p>La messagerie sera activée avec les vrais comptes utilisateurs.</p>
-            <button onClick={() => setTab('Découvrir')}>Découvrir des profils</button>
-          </div>
+          {!activeConversation ? (
+            <>
+              <div style={{ margin: '0 0 16px', color: '#e4c5dc', fontSize: 12 }}>
+                Des conversations pour faire connaissance avant de se retrouver ✨
+              </div>
+
+              {conversations.map(conversation => {
+                const p = peopleById.get(conversation.personId);
+                if (!p) return null;
+
+                return (
+                  <div
+                    key={conversation.id}
+                    style={chatStyles.conversation}
+                  >
+                    <button
+                      onClick={() => openProfile(conversation.personId)}
+                      style={{
+                        padding: 0,
+                        border: 0,
+                        background: 'transparent',
+                        flexShrink: 0
+                      }}
+                      aria-label={`Voir le profil de ${p.name}`}
+                    >
+                      <img src={p.photo} alt={p.name} style={chatStyles.avatar} />
+                    </button>
+
+                    <button
+                      onClick={() => openConversation(conversation.id)}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: 0,
+                        border: 0,
+                        background: 'transparent',
+                        color: 'white',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        alignItems: 'center'
+                      }}>
+                        <strong style={{ fontSize: 14 }}>{conversation.name}</strong>
+                        <span style={{ color: '#e6b9d8', fontSize: 9 }}>{conversation.time}</span>
+                      </div>
+                      <div style={{
+                        color: '#ffb2d1',
+                        fontSize: 10,
+                        marginTop: 3
+                      }}>
+                        {conversation.subtitle}
+                      </div>
+                      <div style={{
+                        color: '#e4c5dc',
+                        fontSize: 11,
+                        marginTop: 7,
+                        overflow: 'hidden',
+                        whiteSpace: 'nowrap',
+                        textOverflow: 'ellipsis'
+                      }}>
+                        {conversation.preview}
+                      </div>
+                    </button>
+
+                    {conversation.unread > 0 && (
+                      <span style={{
+                        minWidth: 21,
+                        height: 21,
+                        padding: '0 6px',
+                        display: 'grid',
+                        placeItems: 'center',
+                        borderRadius: 20,
+                        background: '#ff438d',
+                        color: 'white',
+                        fontSize: 10,
+                        fontWeight: 900
+                      }}>
+                        {conversation.unread}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div style={{
+                marginTop: 17,
+                color: '#b98bb2',
+                textAlign: 'center',
+                fontSize: 9
+              }}>
+                CONVERSATIONS FICTIVES · DÉMONSTRATION WHY NOT
+              </div>
+            </>
+          ) : (
+            <div style={chatStyles.chatPanel}>
+              {(() => {
+                const p = peopleById.get(activeConversation.personId);
+
+                return (
+                  <>
+                    <div style={chatStyles.chatHeader}>
+                      <button
+                        onClick={() => setActiveConversationId(null)}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          color: 'white',
+                          padding: 4
+                        }}
+                        aria-label="Retour aux conversations"
+                      >
+                        <ArrowLeft size={21} />
+                      </button>
+
+                      {p && (
+                        <button
+                          onClick={() => openProfile(p.id)}
+                          style={{
+                            padding: 0,
+                            border: 0,
+                            background: 'transparent'
+                          }}
+                          aria-label={`Voir le profil de ${p.name}`}
+                        >
+                          <img
+                            src={p.photo}
+                            alt={p.name}
+                            style={{
+                              width: 43,
+                              height: 43,
+                              objectFit: 'cover',
+                              borderRadius: '50%',
+                              border: '2px solid #ff72aa'
+                            }}
+                          />
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => openProfile(activeConversation.personId)}
+                        style={{
+                          flex: 1,
+                          border: 0,
+                          background: 'transparent',
+                          color: 'white',
+                          textAlign: 'left',
+                          padding: 0
+                        }}
+                      >
+                        <strong style={{ display: 'block', fontSize: 13 }}>
+                          {activeConversation.name}
+                        </strong>
+                        <span style={{
+                          color: '#d7ff70',
+                          fontSize: 10
+                        }}>
+                          {activeConversation.subtitle}
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={() => openProfile(activeConversation.personId)}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          color: '#ff9ac4'
+                        }}
+                        aria-label="Voir le profil"
+                      >
+                        <UserRound size={20} />
+                      </button>
+                    </div>
+
+                    <div style={{
+                      padding: '8px 12px',
+                      background: '#3b123a',
+                      textAlign: 'center',
+                      color: '#e8bddd',
+                      fontSize: 9
+                    }}>
+                      💗 Une rencontre commence souvent par une conversation.
+                    </div>
+
+                    <div style={chatStyles.chatMessages}>
+                      {activeConversation.messages.map(item => (
+                        <div
+                          key={item.id}
+                          style={item.fromMe
+                            ? chatStyles.bubbleSent
+                            : chatStyles.bubbleReceived}
+                        >
+                          {item.text}
+                          <span style={chatStyles.time}>{item.time}</span>
+                        </div>
+                      ))}
+                      <div ref={chatEndRef} />
+                    </div>
+
+                    <div style={chatStyles.composer}>
+                      <input
+                        value={chatDraft}
+                        onChange={event => setChatDraft(event.target.value)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') sendChatMessage();
+                        }}
+                        placeholder="Écris ton message..."
+                        style={chatStyles.input}
+                      />
+                      <button
+                        onClick={sendChatMessage}
+                        disabled={!chatDraft.trim()}
+                        style={{
+                          ...chatStyles.send,
+                          opacity: chatDraft.trim() ? 1 : .45
+                        }}
+                        aria-label="Envoyer le message"
+                      >
+                        <Send size={18} />
+                      </button>
+                    </div>
+
+                    <div style={{
+                      padding: '7px 10px 11px',
+                      color: '#bd91b6',
+                      fontSize: 9,
+                      textAlign: 'center'
+                    }}>
+                      Conversation de démonstration · Les messages ne sont pas envoyés réellement.
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          )}
         </section>
       )}
 
@@ -984,15 +1617,13 @@ export default function App() {
       </footer>
 
       {person && (
-        <div className="modal-backdrop" onClick={() => {
-          setPerson(null);
-          setSelectedListing(null);
-        }}>
-          <div className="person-modal" onClick={event => event.stopPropagation()}>
-            <button className="close-modal" onClick={() => {
-              setPerson(null);
-              setSelectedListing(null);
-            }}>
+        <div className="modal-backdrop" onClick={closePersonModal}>
+          <div
+            className="person-modal"
+            onClick={event => event.stopPropagation()}
+            style={{ maxHeight: '90vh', overflowY: 'auto' }}
+          >
+            <button className="close-modal" onClick={closePersonModal}>
               <X />
             </button>
 
@@ -1003,6 +1634,106 @@ export default function App() {
               <h2>{person.name}, {person.age}</h2>
               <span className="modal-status">● {person.status}</span>
               <p>{person.text}</p>
+
+              {activeProfile && (
+                <>
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>💘 Côté cœur</strong>
+                    <div style={chatStyles.chips}>
+                      <span style={chatStyles.chip}>{activeProfile.relationship}</span>
+                      <span style={chatStyles.chip}>{activeProfile.lookingFor}</span>
+                    </div>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>❤️ Ses centres d’intérêt</strong>
+                    <div style={chatStyles.chips}>
+                      {activeProfile.interests.map(interest => (
+                        <span key={interest} style={chatStyles.chip}>{interest}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>🎧 Ses artistes préférés</strong>
+                    <div style={chatStyles.chips}>
+                      {activeProfile.artists.map(artist => (
+                        <span key={artist} style={chatStyles.chip}>{artist}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    ...chatStyles.profileSection,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 11
+                  }}>
+                    <div style={{
+                      width: 43,
+                      height: 43,
+                      display: 'grid',
+                      placeItems: 'center',
+                      borderRadius: 10,
+                      background: 'linear-gradient(135deg,#ff923f,#f13b83)'
+                    }}>
+                      <Music2 size={22} />
+                    </div>
+                    <div>
+                      <strong style={{ display: 'block', fontSize: 12 }}>
+                        🎵 Dernier son écouté
+                      </strong>
+                      <span style={{ color: '#f5c7e2', fontSize: 11 }}>
+                        {activeProfile.lastSong} · {activeProfile.lastArtist}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>🌈 Mon humeur du moment</strong>
+                    <p style={{ margin: '7px 0 0' }}>{activeProfile.mood}</p>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>🍸 Mon verre préféré</strong>
+                    <p style={{ margin: '7px 0 0' }}>{activeProfile.drink}</p>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>🌍 Langues parlées</strong>
+                    <div style={chatStyles.chips}>
+                      {activeProfile.languages.map(language => (
+                        <span key={language} style={chatStyles.chip}>{language}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={chatStyles.profileSection}>
+                    <strong style={{ fontSize: 12 }}>😜 Quelques petites anecdotes</strong>
+                    {activeProfile.funFacts.map((fact, index) => (
+                      <p key={index} style={{
+                        margin: '9px 0 0',
+                        fontSize: 12,
+                        color: '#f3d8e9'
+                      }}>
+                        ✨ {fact}
+                      </p>
+                    ))}
+                  </div>
+
+                  <div style={{
+                    ...chatStyles.profileSection,
+                    background: 'linear-gradient(120deg,#7a245f,#51205f)'
+                  }}>
+                    <strong style={{ fontSize: 12, color: '#ffb8d7' }}>
+                      💡 Un sujet pour briser la glace
+                    </strong>
+                    <p style={{ margin: '8px 0 0', fontSize: 13 }}>
+                      « {activeProfile.icebreaker} »
+                    </p>
+                  </div>
+                </>
+              )}
 
               {selectedListing && selectedListingPlace && (
                 <div className="selected-announcement">
@@ -1021,31 +1752,57 @@ export default function App() {
                 </div>
               )}
 
-              <h3>Tu lui écris quoi ? 💬</h3>
+              {!profileOnly && (
+                <>
+                  <h3>Tu lui écris quoi ? 💬</h3>
 
-              <div className="message-options">
-                {messages.map(item => (
+                  <div className="message-options">
+                    {quickMessages.map(item => (
+                      <button
+                        className={message === item ? 'selected-message' : ''}
+                        key={item}
+                        onClick={() => setMessage(item)}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+
                   <button
-                    className={message === item ? 'selected-message' : ''}
-                    key={item}
-                    onClick={() => setMessage(item)}
+                    className="send-message"
+                    disabled={!message}
+                    onClick={() => {
+                      notify('Démo : message non envoyé');
+                      closePersonModal();
+                    }}
                   >
-                    {item}
+                    <Send size={17} /> Envoyer
                   </button>
-                ))}
-              </div>
+                </>
+              )}
 
-              <button
-                className="send-message"
-                disabled={!message}
-                onClick={() => {
-                  notify('Démo : message non envoyé');
-                  setPerson(null);
-                  setSelectedListing(null);
-                }}
-              >
-                <Send size={17} /> Envoyer
-              </button>
+              {profileOnly && (
+                <button
+                  className="send-message"
+                  onClick={() => {
+                    const existing = conversations.find(
+                      conversation => conversation.personId === person.id
+                    );
+
+                    if (existing) {
+                      setPerson(null);
+                      setProfileOnly(false);
+                      setTab('Messages');
+                      setActiveConversationId(existing.id);
+                    } else {
+                      notify('Cette conversation est une présentation de profil.');
+                      closePersonModal();
+                    }
+                  }}
+                >
+                  <MessageCircle size={17} /> Voir la conversation
+                </button>
+              )}
             </div>
           </div>
         </div>
