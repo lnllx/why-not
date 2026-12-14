@@ -1,10 +1,10 @@
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import {
   Flame, MapPin, CalendarDays, MessageCircle, UserRound,
   X, Send, Sparkles, Plus, Search, Users, LocateFixed,
-  Navigation, Loader2, Music2, Heart, ArrowLeft, Smile
+  Navigation, Loader2, Music2, Heart, ArrowLeft, Bell,
+  Star, Check, Clock
 } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
@@ -53,6 +53,7 @@ type Listing = {
   message: string;
   group?: boolean;
   count: number;
+  expiresAt?: number;
 };
 
 type OSMElement = {
@@ -80,6 +81,13 @@ type DemoConversation = {
   time: string;
   unread: number;
   messages: ChatMessage[];
+};
+
+type AppNotification = {
+  id: number;
+  text: string;
+  time: string;
+  read: boolean;
 };
 
 const people: Person[] = [
@@ -124,6 +132,16 @@ const chatOnlyPeople: Person[] = [
     status: 'À La Môme ce soir',
     text: 'Un bon dîner, un verre et de belles rencontres 🥂',
     photo: 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?w=900&q=85',
+    color: 'pink'
+  },
+  {
+    id: 5,
+    name: 'Toi',
+    age: 25,
+    city: 'Cannes',
+    status: 'Disponible maintenant',
+    text: 'Partant pour faire de nouvelles rencontres ✨',
+    photo: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=900&q=85',
     color: 'pink'
   }
 ];
@@ -256,7 +274,7 @@ const demoPlaces: Place[] = [
   }
 ];
 
-const demoListings: Listing[] = [
+const initialListings: Listing[] = [
   {
     id: 1,
     personId: 1,
@@ -289,13 +307,6 @@ const demoListings: Listing[] = [
   }
 ];
 
-const listingsByPlace = new Map<string, Listing[]>();
-demoListings.forEach(listing => {
-  const list = listingsByPlace.get(listing.placeId) ?? [];
-  list.push(listing);
-  listingsByPlace.set(listing.placeId, list);
-});
-
 const quickMessages = [
   'Je peux être là dans 10 min ! ⚡',
   'On se rejoint ? 😉',
@@ -317,24 +328,9 @@ const initialConversations: DemoConversation[] = [
     time: '21:18',
     unread: 1,
     messages: [
-      {
-        id: 1,
-        fromMe: false,
-        text: 'Salut ! Vous êtes toujours au Morrison’s ? 😊',
-        time: '21:15'
-      },
-      {
-        id: 2,
-        fromMe: true,
-        text: 'Je paie mon verre et je vous rejoins ! 🍸',
-        time: '21:17'
-      },
-      {
-        id: 3,
-        fromMe: false,
-        text: 'Ouiii, pas de souci ! On t’attend 😘',
-        time: '21:18'
-      }
+      { id: 1, fromMe: false, text: 'Salut ! Vous êtes toujours au Morrison’s ? 😊', time: '21:15' },
+      { id: 2, fromMe: true, text: 'Je paie mon verre et je vous rejoins ! 🍸', time: '21:17' },
+      { id: 3, fromMe: false, text: 'Ouiii, pas de souci ! On t’attend 😘', time: '21:18' }
     ]
   },
   {
@@ -346,30 +342,10 @@ const initialConversations: DemoConversation[] = [
     time: '21:24',
     unread: 2,
     messages: [
-      {
-        id: 1,
-        fromMe: true,
-        text: 'Salut ! Je suis avec mon ami, on peut vous rejoindre ? C’est quoi vos plans de ce soir ? 😊',
-        time: '21:19'
-      },
-      {
-        id: 2,
-        fromMe: false,
-        text: 'Coucou !! On finit notre dernier verre, vous pouvez nous rejoindre !',
-        time: '21:21'
-      },
-      {
-        id: 3,
-        fromMe: false,
-        text: 'Ou alors on peut se retrouver au glacier de la Croisette dans 20 min ! 🍦',
-        time: '21:22'
-      },
-      {
-        id: 4,
-        fromMe: true,
-        text: 'Trop bonne idée !! On arrive 😍 Hâte de vous rencontrer !',
-        time: '21:24'
-      }
+      { id: 1, fromMe: true, text: 'Salut ! Je suis avec mon ami, on peut vous rejoindre ? C’est quoi vos plans de ce soir ? 😊', time: '21:19' },
+      { id: 2, fromMe: false, text: 'Coucou !! On finit notre dernier verre, vous pouvez nous rejoindre !', time: '21:21' },
+      { id: 3, fromMe: false, text: 'Ou alors on peut se retrouver au glacier de la Croisette dans 20 min ! 🍦', time: '21:22' },
+      { id: 4, fromMe: true, text: 'Trop bonne idée !! On arrive 😍 Hâte de vous rencontrer !', time: '21:24' }
     ]
   },
   {
@@ -381,24 +357,9 @@ const initialConversations: DemoConversation[] = [
     time: '21:31',
     unread: 0,
     messages: [
-      {
-        id: 1,
-        fromMe: true,
-        text: 'Salut ! J’ai vu que tu étais à La Môme 😊 Tu as quelque chose de prévu après ton repas ?',
-        time: '21:28'
-      },
-      {
-        id: 2,
-        fromMe: false,
-        text: 'Coucou ! Rejoins-moi au bar, on fera connaissance là-bas 😉',
-        time: '21:30'
-      },
-      {
-        id: 3,
-        fromMe: false,
-        text: 'Mon amie nous rejoint aussi !',
-        time: '21:31'
-      }
+      { id: 1, fromMe: true, text: 'Salut ! J’ai vu que tu étais à La Môme 😊 Tu as quelque chose de prévu après ton repas ?', time: '21:28' },
+      { id: 2, fromMe: false, text: 'Coucou ! Rejoins-moi au bar, on fera connaissance là-bas 😉', time: '21:30' },
+      { id: 3, fromMe: false, text: 'Mon amie nous rejoint aussi !', time: '21:31' }
     ]
   }
 ];
@@ -417,18 +378,10 @@ function getCategory(tags: Record<string, string>) {
   const values = Object.values(tags).map(value => value.toLowerCase());
 
   if (['bar', 'pub', 'nightclub'].some(value => values.includes(value))) return 'Bars';
-
-  if (
-    ['restaurant', 'fast_food', 'cafe', 'food_court']
-      .some(value => values.includes(value))
-  ) return 'Restaurants';
-
+  if (['restaurant', 'fast_food', 'cafe', 'food_court'].some(value => values.includes(value))) return 'Restaurants';
   if (tags.shop) return 'Commerces';
-
   if (['park', 'beach', 'garden'].some(value => values.includes(value))) return 'Nature';
-
   if (tags.leisure || tags.sport || tags.amenity === 'cinema') return 'Loisirs';
-
   if (tags.tourism || tags.historic || tags.amenity === 'museum') return 'Tourisme';
 
   return 'Tout';
@@ -504,11 +457,7 @@ function convertOSM(elements: OSMElement[]): Place[] {
 
 function mergePlaces(osm: Place[]): Place[] {
   const uniqueOSM = new Map<string, Place>();
-
-  osm.forEach(place => {
-    uniqueOSM.set(place.id, place);
-  });
-
+  osm.forEach(place => uniqueOSM.set(place.id, place));
   return [...demoPlaces, ...Array.from(uniqueOSM.values())];
 }
 
@@ -536,132 +485,63 @@ function buildQuery(bounds: maplibregl.LngLatBounds) {
 }
 
 const chatStyles: Record<string, React.CSSProperties> = {
-  page: {
-    padding: '4px 0 25px'
-  },
+  page: { padding: '4px 0 25px' },
   conversation: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 12,
-    width: '100%',
-    padding: '13px 12px',
-    marginBottom: 9,
-    border: '1px solid #87406f',
-    borderRadius: 18,
-    background: 'linear-gradient(125deg,#4a1646,#2d1036)',
-    color: 'white',
-    textAlign: 'left'
+    display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+    padding: '13px 12px', marginBottom: 9, border: '1px solid #87406f',
+    borderRadius: 18, background: 'linear-gradient(125deg,#4a1646,#2d1036)',
+    color: 'white', textAlign: 'left'
   },
   avatar: {
-    width: 57,
-    height: 57,
-    borderRadius: '50%',
-    objectFit: 'cover',
-    border: '2px solid #ff72aa',
-    flexShrink: 0
+    width: 57, height: 57, borderRadius: '50%', objectFit: 'cover',
+    border: '2px solid #ff72aa', flexShrink: 0
   },
   chatPanel: {
-    overflow: 'hidden',
-    borderRadius: 22,
-    border: '1px solid #914781',
-    background: '#2d1036',
-    marginTop: 10
+    overflow: 'hidden', borderRadius: 22, border: '1px solid #914781',
+    background: '#2d1036', marginTop: 10
   },
   chatHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    padding: 13,
-    background: '#45113f',
-    borderBottom: '1px solid #87406f'
+    display: 'flex', alignItems: 'center', gap: 10, padding: 13,
+    background: '#45113f', borderBottom: '1px solid #87406f'
   },
   chatMessages: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 11,
-    padding: 14,
-    minHeight: 290,
-    maxHeight: 430,
-    overflowY: 'auto'
+    display: 'flex', flexDirection: 'column', gap: 11, padding: 14,
+    minHeight: 290, maxHeight: 430, overflowY: 'auto'
   },
   bubbleReceived: {
-    alignSelf: 'flex-start',
-    maxWidth: '87%',
-    padding: '11px 13px',
-    borderRadius: '17px 17px 17px 5px',
-    background: '#71305D',
-    color: '#fff',
-    fontSize: 13,
-    lineHeight: 1.45,
-    whiteSpace: 'pre-wrap'
+    alignSelf: 'flex-start', maxWidth: '87%', padding: '11px 13px',
+    borderRadius: '17px 17px 17px 5px', background: '#71305D',
+    color: '#fff', fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap'
   },
   bubbleSent: {
-    alignSelf: 'flex-end',
-    maxWidth: '87%',
-    padding: '11px 13px',
+    alignSelf: 'flex-end', maxWidth: '87%', padding: '11px 13px',
     borderRadius: '17px 17px 5px 17px',
     background: 'linear-gradient(120deg,#f13b83,#a83fe0)',
-    color: '#fff',
-    fontSize: 13,
-    lineHeight: 1.45,
-    whiteSpace: 'pre-wrap'
+    color: '#fff', fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap'
   },
   time: {
-    display: 'block',
-    marginTop: 5,
-    fontSize: 9,
-    opacity: .7,
-    textAlign: 'right'
+    display: 'block', marginTop: 5, fontSize: 9, opacity: .7, textAlign: 'right'
   },
   composer: {
-    display: 'flex',
-    gap: 8,
-    alignItems: 'center',
-    padding: 11,
-    borderTop: '1px solid #70416C',
-    background: '#351033'
+    display: 'flex', gap: 8, alignItems: 'center', padding: 11,
+    borderTop: '1px solid #70416C', background: '#351033'
   },
   input: {
-    flex: 1,
-    minWidth: 0,
-    padding: '12px 14px',
-    border: '1px solid #87406f',
-    borderRadius: 25,
-    background: '#200821',
-    color: 'white',
-    outline: 'none'
+    flex: 1, minWidth: 0, padding: '12px 14px', border: '1px solid #87406f',
+    borderRadius: 25, background: '#200821', color: 'white', outline: 'none'
   },
   send: {
-    width: 43,
-    height: 43,
-    flexShrink: 0,
-    display: 'grid',
-    placeItems: 'center',
-    border: 0,
-    borderRadius: '50%',
-    background: 'linear-gradient(120deg,#ff3c89,#a83fe0)',
-    color: 'white'
+    width: 43, height: 43, flexShrink: 0, display: 'grid', placeItems: 'center',
+    border: 0, borderRadius: '50%',
+    background: 'linear-gradient(120deg,#ff3c89,#a83fe0)', color: 'white'
   },
   profileSection: {
-    padding: 13,
-    borderRadius: 15,
-    background: '#491344',
-    marginTop: 12
+    padding: 13, borderRadius: 15, background: '#491344', marginTop: 12
   },
-  chips: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: 7,
-    marginTop: 9
-  },
+  chips: { display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 9 },
   chip: {
-    display: 'inline-block',
-    padding: '7px 10px',
-    borderRadius: 20,
-    background: '#71305D',
-    color: '#fff0f8',
-    fontSize: 11,
-    fontWeight: 700
+    display: 'inline-block', padding: '7px 10px', borderRadius: 20,
+    background: '#71305D', color: '#fff0f8', fontSize: 11, fontWeight: 700
   }
 };
 
@@ -686,6 +566,20 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
   const [chatDraft, setChatDraft] = useState('');
 
+  const [listings, setListings] = useState<Listing[]>(initialListings);
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([
+    { id: 1, text: 'Bienvenue sur la démo WHY NOT ! ✨', time: 'À l’instant', read: false },
+    { id: 2, text: 'Luna est disponible au The Barrel 🍸', time: 'Récemment', read: false }
+  ]);
+  const [showNotifications, setShowNotifications] = useState(false);
+
+  const [createMessage, setCreateMessage] = useState('');
+  const [createPlaceId, setCreatePlaceId] = useState(demoPlaces[0].id);
+  const [createDuration, setCreateDuration] = useState('30');
+  const [createGroup, setCreateGroup] = useState(false);
+  const [createCount, setCreateCount] = useState('2');
+
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const placeMarkers = useRef<maplibregl.Marker[]>([]);
@@ -698,6 +592,23 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2800);
   };
 
+  const addNotification = (text: string) => {
+    setNotifications(current => [
+      { id: Date.now(), text, time: 'À l’instant', read: false },
+      ...current
+    ]);
+  };
+
+  const listingsByPlace = useMemo(() => {
+    const result = new Map<string, Listing[]>();
+    listings.forEach(listing => {
+      const list = result.get(listing.placeId) ?? [];
+      list.push(listing);
+      result.set(listing.placeId, list);
+    });
+    return result;
+  }, [listings]);
+
   const allPlaces = useMemo(() => mergePlaces(osmPlaces), [osmPlaces]);
 
   const placesById = useMemo(
@@ -706,23 +617,24 @@ export default function App() {
   );
 
   const filteredPlaces = useMemo(
-    () =>
-      allPlaces.filter(place => {
-        const matchesSearch =
-          place.name.toLowerCase().includes(search.toLowerCase()) ||
-          place.address.toLowerCase().includes(search.toLowerCase());
+    () => allPlaces.filter(place => {
+      const matchesSearch =
+        place.name.toLowerCase().includes(search.toLowerCase()) ||
+        place.address.toLowerCase().includes(search.toLowerCase());
 
-        const matchesCategory =
-          activeCategory === 'Tout' || place.kind === activeCategory;
+      const matchesCategory =
+        activeCategory === 'Tout' || place.kind === activeCategory;
 
-        return matchesSearch && matchesCategory;
-      }),
+      return matchesSearch && matchesCategory;
+    }),
     [allPlaces, search, activeCategory]
   );
 
   const activeConversation = conversations.find(
     conversation => conversation.id === activeConversationId
   ) ?? null;
+
+  const unreadNotifications = notifications.filter(item => !item.read).length;
 
   const openListing = (listing: Listing) => {
     setSelectedListing(listing);
@@ -758,12 +670,62 @@ export default function App() {
     );
   };
 
+  const startConversation = (personId: number, firstMessage: string) => {
+    const target = peopleById.get(personId);
+    if (!target) return;
+
+    const existing = conversations.find(item => item.personId === personId);
+    const now = new Date().toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    if (existing) {
+      setConversations(current => current.map(item =>
+        item.id === existing.id
+          ? {
+              ...item,
+              preview: firstMessage,
+              time: now,
+              messages: [
+                ...item.messages,
+                { id: Date.now(), fromMe: true, text: firstMessage, time: now }
+              ]
+            }
+          : item
+      ));
+      setActiveConversationId(existing.id);
+    } else {
+      const newId = Date.now();
+      const conversation: DemoConversation = {
+        id: newId,
+        personId,
+        name: target.name,
+        subtitle: `${target.city} · Démo`,
+        preview: firstMessage,
+        time: now,
+        unread: 0,
+        messages: [
+          { id: newId + 1, fromMe: true, text: firstMessage, time: now }
+        ]
+      };
+      setConversations(current => [conversation, ...current]);
+      setActiveConversationId(newId);
+    }
+
+    setPerson(null);
+    setSelectedListing(null);
+    setProfileOnly(false);
+    setTab('Messages');
+    addNotification(`Ton message à ${target.name} a été ajouté à la démo 💌`);
+    notify('Conversation créée dans la démo 💬');
+  };
+
   const sendChatMessage = () => {
     if (!chatDraft.trim() || !activeConversationId) return;
 
     const text = chatDraft.trim();
-    const now = new Date();
-    const time = now.toLocaleTimeString('fr-FR', {
+    const now = new Date().toLocaleTimeString('fr-FR', {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -774,15 +736,10 @@ export default function App() {
           ? {
               ...conversation,
               preview: text,
-              time,
+              time: now,
               messages: [
                 ...conversation.messages,
-                {
-                  id: Date.now(),
-                  fromMe: true,
-                  text,
-                  time
-                }
+                { id: Date.now(), fromMe: true, text, time: now }
               ]
             }
           : conversation
@@ -792,6 +749,71 @@ export default function App() {
     setChatDraft('');
     notify('Message ajouté à la conversation de démonstration');
   };
+
+  const toggleFavorite = (personId: number) => {
+    const target = peopleById.get(personId);
+    const alreadyFavorite = favorites.includes(personId);
+
+    setFavorites(current =>
+      alreadyFavorite
+        ? current.filter(id => id !== personId)
+        : [...current, personId]
+    );
+
+    if (target) {
+      notify(alreadyFavorite
+        ? `${target.name} retiré(e) des favoris`
+        : `${target.name} ajouté(e) aux favoris ⭐`);
+    }
+  };
+
+  const publishListing = () => {
+    if (!createMessage.trim()) {
+      notify('Écris ce que tu souhaites faire 😊');
+      return;
+    }
+
+    const place = placesById.get(createPlaceId);
+    if (!place) {
+      notify('Choisis un établissement');
+      return;
+    }
+
+    const duration = Number(createDuration);
+    const newListing: Listing = {
+      id: Date.now(),
+      personId: 5,
+      placeId: createPlaceId,
+      message: createMessage.trim(),
+      group: createGroup,
+      count: createGroup ? Math.max(2, Number(createCount) || 2) : 1,
+      expiresAt: Date.now() + duration * 60 * 1000
+    };
+
+    setListings(current => [newListing, ...current]);
+    addNotification(`Ta sortie est publiée à ${place.name} 📍`);
+    setCreateMessage('');
+    setCreatePlaceId(demoPlaces[0].id);
+    setCreateDuration('30');
+    setCreateGroup(false);
+    setCreateCount('2');
+    setShowCreate(false);
+    setSelectedPlace(place);
+    setTab('Carte');
+    notify('Ton annonce est visible sur la carte de démonstration ✨');
+  };
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      setListings(current => {
+        const active = current.filter(item => !item.expiresAt || item.expiresAt > now);
+        return active.length === current.length ? current : active;
+      });
+    }, 15000);
+
+    return () => window.clearInterval(interval);
+  }, []);
 
   const selectedListingPlace = selectedListing
     ? placesById.get(selectedListing.placeId)
@@ -850,7 +872,6 @@ export default function App() {
         }
 
         const body = await response.text();
-
         let data: { elements?: OSMElement[]; remark?: string };
 
         try {
@@ -883,9 +904,7 @@ export default function App() {
 
     if (elements === null) {
       setLoadingPlaces(false);
-      setMapMessage(
-        `${lastError} Les derniers résultats disponibles sont conservés.`
-      );
+      setMapMessage(`${lastError} Les derniers résultats disponibles sont conservés.`);
       return;
     }
 
@@ -915,11 +934,7 @@ export default function App() {
             attribution: '© OpenStreetMap contributors'
           }
         },
-        layers: [{
-          id: 'osm',
-          type: 'raster',
-          source: 'osm'
-        }]
+        layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
       },
       center: [7.023, 43.553],
       zoom: 14,
@@ -940,25 +955,15 @@ export default function App() {
     });
 
     instance.on('moveend', () => {
-      if (timer.current !== null) {
-        window.clearTimeout(timer.current);
-      }
-
-      timer.current = window.setTimeout(() => {
-        loadPlaces(instance);
-      }, 900);
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => loadPlaces(instance), 900);
     });
 
     return () => {
       requestId.current++;
-
-      if (timer.current !== null) {
-        window.clearTimeout(timer.current);
-      }
-
+      if (timer.current !== null) window.clearTimeout(timer.current);
       placeMarkers.current.forEach(marker => marker.remove());
       placeMarkers.current = [];
-
       instance.remove();
       map.current = null;
       setMapReady(false);
@@ -967,18 +972,17 @@ export default function App() {
 
   useEffect(() => {
     const instance = map.current;
-
     if (!mapReady || tab !== 'Carte' || !instance) return;
 
     placeMarkers.current.forEach(marker => marker.remove());
     placeMarkers.current = [];
 
     filteredPlaces.forEach(place => {
-      const listings = listingsByPlace.get(place.id) ?? [];
+      const placeListings = listingsByPlace.get(place.id) ?? [];
 
       const wrap = document.createElement('div');
       wrap.className = 'map-marker-wrap';
-      if (listings.length > 0) wrap.style.zIndex = '2';
+      if (placeListings.length > 0) wrap.style.zIndex = '2';
 
       const el = document.createElement('button');
       el.type = 'button';
@@ -1001,12 +1005,9 @@ export default function App() {
         el.append(demoLabel);
       }
 
-      if (listings.length > 0) {
-        const total = listings.reduce((sum, item) => sum + item.count, 0);
-
-        const uniquePeople = Array.from(
-          new Set(listings.map(item => item.personId))
-        )
+      if (placeListings.length > 0) {
+        const total = placeListings.reduce((sum, item) => sum + item.count, 0);
+        const uniquePeople = Array.from(new Set(placeListings.map(item => item.personId)))
           .map(id => peopleById.get(id))
           .filter((p): p is Person => p !== undefined);
 
@@ -1025,17 +1026,13 @@ export default function App() {
         count.className = 'place-pin-count';
         count.textContent = total > 1 ? `${total} personnes` : '1 personne';
         row.append(count);
-
         el.append(row);
       }
 
       el.addEventListener('click', () => setSelectedPlace(place));
       wrap.append(el);
 
-      const marker = new maplibregl.Marker({
-        element: wrap,
-        anchor: 'bottom'
-      })
+      const marker = new maplibregl.Marker({ element: wrap, anchor: 'bottom' })
         .setLngLat(place.coords)
         .addTo(instance);
 
@@ -1046,7 +1043,7 @@ export default function App() {
       placeMarkers.current.forEach(marker => marker.remove());
       placeMarkers.current = [];
     };
-  }, [mapReady, tab, filteredPlaces]);
+  }, [mapReady, tab, filteredPlaces, listingsByPlace]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1071,17 +1068,78 @@ export default function App() {
       <header className="header">
         <div className="logo">WHY NOT<span>♥</span></div>
         <div className="header-actions">
-          <button onClick={() => notify('Notifications bientôt disponibles')}>♧</button>
-          <button onClick={() => notify('Profil bientôt disponible')}>
+          <button
+            onClick={() => setShowNotifications(current => !current)}
+            aria-label="Notifications"
+            style={{ position: 'relative' }}
+          >
+            <Bell size={19} />
+            {unreadNotifications > 0 && (
+              <span style={{
+                position: 'absolute', top: -3, right: -3, minWidth: 17,
+                height: 17, padding: '0 4px', borderRadius: 20,
+                background: '#ff3c89', color: 'white', fontSize: 9,
+                fontWeight: 900, display: 'grid', placeItems: 'center'
+              }}>
+                {unreadNotifications}
+              </span>
+            )}
+          </button>
+          <button onClick={() => openProfile(5)} aria-label="Mon profil">
             <UserRound />
           </button>
         </div>
       </header>
 
+      {showNotifications && (
+        <div style={{
+          position: 'absolute', zIndex: 30, top: 67, right: 12,
+          width: 'min(330px, calc(100% - 24px))', padding: 14,
+          borderRadius: 18, border: '1px solid #a34a91',
+          background: '#321033', boxShadow: '0 12px 35px #0009'
+        }}>
+          <div style={{
+            display: 'flex', justifyContent: 'space-between',
+            alignItems: 'center', marginBottom: 10
+          }}>
+            <strong>Notifications</strong>
+            <button
+              onClick={() => setShowNotifications(false)}
+              style={{ border: 0, background: 'transparent', color: 'white' }}
+              aria-label="Fermer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          {notifications.map(item => (
+            <div key={item.id} style={{
+              padding: '10px 0',
+              borderTop: '1px solid #70416c',
+              color: item.read ? '#c8a9c1' : '#fff',
+              fontSize: 12
+            }}>
+              <div>{item.text}</div>
+              <small style={{ color: '#c18bb4' }}>{item.time}</small>
+            </div>
+          ))}
+          <button
+            onClick={() => setNotifications(current =>
+              current.map(item => ({ ...item, read: true }))
+            )}
+            style={{
+              width: '100%', marginTop: 8, padding: 10, border: 0,
+              borderRadius: 20, color: '#511043', background: '#fff0f8',
+              fontWeight: 800
+            }}
+          >
+            Tout marquer comme lu
+          </button>
+        </div>
+      )}
+
       <nav className="tabs">
         {nav.map(item => {
           const Icon = item.icon;
-
           return (
             <button
               key={item.name}
@@ -1089,6 +1147,7 @@ export default function App() {
               onClick={() => {
                 setTab(item.name);
                 setActiveConversationId(null);
+                setShowNotifications(false);
               }}
             >
               <Icon size={20} />
@@ -1116,6 +1175,38 @@ export default function App() {
             <span className="online">● DÉMO</span>
           </div>
 
+          {favorites.length > 0 && (
+            <div style={{
+              margin: '0 0 14px', padding: 12, borderRadius: 15,
+              background: '#491344', border: '1px solid #87406f'
+            }}>
+              <strong style={{ fontSize: 12 }}>⭐ Mes favoris ({favorites.length})</strong>
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 9 }}>
+                {favorites.map(id => {
+                  const favorite = peopleById.get(id);
+                  if (!favorite) return null;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => openProfile(id)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 6,
+                        padding: '6px 9px', borderRadius: 20,
+                        border: '1px solid #a34a91', background: '#321033',
+                        color: 'white', whiteSpace: 'nowrap', fontSize: 11
+                      }}
+                    >
+                      <img src={favorite.photo} alt="" style={{
+                        width: 25, height: 25, borderRadius: '50%', objectFit: 'cover'
+                      }} />
+                      {favorite.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="people-stack">
             {people.map(p => (
               <article className={`person-tile ${p.color}`} key={p.id}>
@@ -1138,8 +1229,19 @@ export default function App() {
 
                   <div className="person-actions">
                     <button className="nope" onClick={() => notify('On passe au profil suivant !')}>✕</button>
-                    <button className="star" onClick={() => notify('Profil ajouté aux favoris ⭐')}>★</button>
-                    <button className="like" onClick={() => notify(`Tu as aimé le profil de ${p.name} ♥`)}>♥</button>
+                    <button
+                      className="star"
+                      onClick={() => toggleFavorite(p.id)}
+                      aria-label="Ajouter aux favoris"
+                    >
+                      {favorites.includes(p.id) ? '★' : '☆'}
+                    </button>
+                    <button className="like" onClick={() => {
+                      setPerson(p);
+                      setSelectedListing(null);
+                      setProfileOnly(false);
+                      setMessage('On fait connaissance ? ✨');
+                    }}>♥</button>
                   </div>
                 </div>
               </article>
@@ -1153,7 +1255,6 @@ export default function App() {
               <p>Explore les lieux autour de toi et découvre ta ville.</p>
               <button onClick={() => setTab('Carte')}>Voir la carte <span>→</span></button>
             </div>
-
             <div className="promo-art">
               <span className="bubble b1">🍸</span>
               <span className="bubble b2">🍽️</span>
@@ -1211,19 +1312,14 @@ export default function App() {
 
           <div className="map-frame">
             <div ref={mapContainer} className="map-container" />
-
             <button className="map-locate" onClick={() => {
               if (!navigator.geolocation) {
                 notify('Géolocalisation indisponible');
                 return;
               }
-
               navigator.geolocation.getCurrentPosition(
                 position => map.current?.flyTo({
-                  center: [
-                    position.coords.longitude,
-                    position.coords.latitude
-                  ],
+                  center: [position.coords.longitude, position.coords.latitude],
                   zoom: 15
                 }),
                 () => notify('Position non accessible. Vérifie les autorisations.')
@@ -1264,7 +1360,6 @@ export default function App() {
               {selectedPlaceListings.map(listing => {
                 const p = peopleById.get(listing.personId);
                 if (!p) return null;
-
                 return (
                   <button
                     className="listing-card"
@@ -1273,11 +1368,13 @@ export default function App() {
                   >
                     <img src={p.photo} alt="" />
                     <div className="listing-copy">
-                      <strong>
-                        {listing.group ? `${p.name} + ${listing.count}` : p.name}
-                      </strong>
+                      <strong>{listing.group ? `${p.name} + ${listing.count - 1}` : p.name}</strong>
                       <span>{listing.message}</span>
-                      <small>Profil de démonstration</small>
+                      <small>
+                        {listing.expiresAt
+                          ? `Expire dans ${Math.max(1, Math.ceil((listing.expiresAt - Date.now()) / 60000))} min`
+                          : 'Profil de démonstration'}
+                      </small>
                     </div>
                   </button>
                 );
@@ -1304,10 +1401,7 @@ export default function App() {
                 key={place.id}
                 onClick={() => {
                   setSelectedPlace(place);
-                  map.current?.flyTo({
-                    center: place.coords,
-                    zoom: 17
-                  });
+                  map.current?.flyTo({ center: place.coords, zoom: 17 });
                 }}
               >
                 <span className="place-list-emoji">{place.emoji}</span>
@@ -1349,7 +1443,11 @@ export default function App() {
             <span>AFTERWORK · DÉMO</span>
             <h2>Un verre & des rencontres</h2>
             <p>Retrouve des personnes qui ont envie de partager un moment.</p>
-            <button onClick={() => notify('Événement de démonstration')}>Découvrir →</button>
+            <button onClick={() => {
+              setCreateMessage('Partant(e) pour un verre et des rencontres 🍹');
+              setCreatePlaceId('demo-barrel');
+              setShowCreate(true);
+            }}>Proposer de rejoindre →</button>
           </div>
 
           <div className="event-card orange-event">
@@ -1357,7 +1455,11 @@ export default function App() {
             <span>ACTIVITÉ · DÉMO</span>
             <h2>Bowling entre inconnus</h2>
             <p>Une partie, des rires, et pourquoi pas de nouveaux amis.</p>
-            <button onClick={() => notify('Événement de démonstration')}>Découvrir →</button>
+            <button onClick={() => {
+              setCreateMessage('Qui est partant pour une partie de bowling ? 🎳');
+              setCreatePlaceId('demo-bowling');
+              setShowCreate(true);
+            }}>Proposer de rejoindre →</button>
           </div>
 
           <button className="big-create" onClick={() => setShowCreate(true)}>
@@ -1380,20 +1482,11 @@ export default function App() {
               {conversations.map(conversation => {
                 const p = peopleById.get(conversation.personId);
                 if (!p) return null;
-
                 return (
-                  <div
-                    key={conversation.id}
-                    style={chatStyles.conversation}
-                  >
+                  <div key={conversation.id} style={chatStyles.conversation}>
                     <button
                       onClick={() => openProfile(conversation.personId)}
-                      style={{
-                        padding: 0,
-                        border: 0,
-                        background: 'transparent',
-                        flexShrink: 0
-                      }}
+                      style={{ padding: 0, border: 0, background: 'transparent', flexShrink: 0 }}
                       aria-label={`Voir le profil de ${p.name}`}
                     >
                       <img src={p.photo} alt={p.name} style={chatStyles.avatar} />
@@ -1402,38 +1495,23 @@ export default function App() {
                     <button
                       onClick={() => openConversation(conversation.id)}
                       style={{
-                        flex: 1,
-                        minWidth: 0,
-                        padding: 0,
-                        border: 0,
-                        background: 'transparent',
-                        color: 'white',
-                        textAlign: 'left'
+                        flex: 1, minWidth: 0, padding: 0, border: 0,
+                        background: 'transparent', color: 'white', textAlign: 'left'
                       }}
                     >
                       <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        alignItems: 'center'
+                        display: 'flex', justifyContent: 'space-between',
+                        gap: 8, alignItems: 'center'
                       }}>
                         <strong style={{ fontSize: 14 }}>{conversation.name}</strong>
                         <span style={{ color: '#e6b9d8', fontSize: 9 }}>{conversation.time}</span>
                       </div>
-                      <div style={{
-                        color: '#ffb2d1',
-                        fontSize: 10,
-                        marginTop: 3
-                      }}>
+                      <div style={{ color: '#ffb2d1', fontSize: 10, marginTop: 3 }}>
                         {conversation.subtitle}
                       </div>
                       <div style={{
-                        color: '#e4c5dc',
-                        fontSize: 11,
-                        marginTop: 7,
-                        overflow: 'hidden',
-                        whiteSpace: 'nowrap',
-                        textOverflow: 'ellipsis'
+                        color: '#e4c5dc', fontSize: 11, marginTop: 7,
+                        overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis'
                       }}>
                         {conversation.preview}
                       </div>
@@ -1441,16 +1519,9 @@ export default function App() {
 
                     {conversation.unread > 0 && (
                       <span style={{
-                        minWidth: 21,
-                        height: 21,
-                        padding: '0 6px',
-                        display: 'grid',
-                        placeItems: 'center',
-                        borderRadius: 20,
-                        background: '#ff438d',
-                        color: 'white',
-                        fontSize: 10,
-                        fontWeight: 900
+                        minWidth: 21, height: 21, padding: '0 6px',
+                        display: 'grid', placeItems: 'center', borderRadius: 20,
+                        background: '#ff438d', color: 'white', fontSize: 10, fontWeight: 900
                       }}>
                         {conversation.unread}
                       </span>
@@ -1460,10 +1531,7 @@ export default function App() {
               })}
 
               <div style={{
-                marginTop: 17,
-                color: '#b98bb2',
-                textAlign: 'center',
-                fontSize: 9
+                marginTop: 17, color: '#b98bb2', textAlign: 'center', fontSize: 9
               }}>
                 CONVERSATIONS FICTIVES · DÉMONSTRATION WHY NOT
               </div>
@@ -1472,18 +1540,12 @@ export default function App() {
             <div style={chatStyles.chatPanel}>
               {(() => {
                 const p = peopleById.get(activeConversation.personId);
-
                 return (
                   <>
                     <div style={chatStyles.chatHeader}>
                       <button
                         onClick={() => setActiveConversationId(null)}
-                        style={{
-                          border: 0,
-                          background: 'transparent',
-                          color: 'white',
-                          padding: 4
-                        }}
+                        style={{ border: 0, background: 'transparent', color: 'white', padding: 4 }}
                         aria-label="Retour aux conversations"
                       >
                         <ArrowLeft size={21} />
@@ -1492,56 +1554,34 @@ export default function App() {
                       {p && (
                         <button
                           onClick={() => openProfile(p.id)}
-                          style={{
-                            padding: 0,
-                            border: 0,
-                            background: 'transparent'
-                          }}
+                          style={{ padding: 0, border: 0, background: 'transparent' }}
                           aria-label={`Voir le profil de ${p.name}`}
                         >
-                          <img
-                            src={p.photo}
-                            alt={p.name}
-                            style={{
-                              width: 43,
-                              height: 43,
-                              objectFit: 'cover',
-                              borderRadius: '50%',
-                              border: '2px solid #ff72aa'
-                            }}
-                          />
+                          <img src={p.photo} alt={p.name} style={{
+                            width: 43, height: 43, objectFit: 'cover',
+                            borderRadius: '50%', border: '2px solid #ff72aa'
+                          }} />
                         </button>
                       )}
 
                       <button
                         onClick={() => openProfile(activeConversation.personId)}
                         style={{
-                          flex: 1,
-                          border: 0,
-                          background: 'transparent',
-                          color: 'white',
-                          textAlign: 'left',
-                          padding: 0
+                          flex: 1, border: 0, background: 'transparent',
+                          color: 'white', textAlign: 'left', padding: 0
                         }}
                       >
                         <strong style={{ display: 'block', fontSize: 13 }}>
                           {activeConversation.name}
                         </strong>
-                        <span style={{
-                          color: '#d7ff70',
-                          fontSize: 10
-                        }}>
+                        <span style={{ color: '#d7ff70', fontSize: 10 }}>
                           {activeConversation.subtitle}
                         </span>
                       </button>
 
                       <button
                         onClick={() => openProfile(activeConversation.personId)}
-                        style={{
-                          border: 0,
-                          background: 'transparent',
-                          color: '#ff9ac4'
-                        }}
+                        style={{ border: 0, background: 'transparent', color: '#ff9ac4' }}
                         aria-label="Voir le profil"
                       >
                         <UserRound size={20} />
@@ -1549,11 +1589,8 @@ export default function App() {
                     </div>
 
                     <div style={{
-                      padding: '8px 12px',
-                      background: '#3b123a',
-                      textAlign: 'center',
-                      color: '#e8bddd',
-                      fontSize: 9
+                      padding: '8px 12px', background: '#3b123a',
+                      textAlign: 'center', color: '#e8bddd', fontSize: 9
                     }}>
                       💗 Une rencontre commence souvent par une conversation.
                     </div>
@@ -1562,9 +1599,7 @@ export default function App() {
                       {activeConversation.messages.map(item => (
                         <div
                           key={item.id}
-                          style={item.fromMe
-                            ? chatStyles.bubbleSent
-                            : chatStyles.bubbleReceived}
+                          style={item.fromMe ? chatStyles.bubbleSent : chatStyles.bubbleReceived}
                         >
                           {item.text}
                           <span style={chatStyles.time}>{item.time}</span>
@@ -1586,10 +1621,7 @@ export default function App() {
                       <button
                         onClick={sendChatMessage}
                         disabled={!chatDraft.trim()}
-                        style={{
-                          ...chatStyles.send,
-                          opacity: chatDraft.trim() ? 1 : .45
-                        }}
+                        style={{ ...chatStyles.send, opacity: chatDraft.trim() ? 1 : .45 }}
                         aria-label="Envoyer le message"
                       >
                         <Send size={18} />
@@ -1597,10 +1629,8 @@ export default function App() {
                     </div>
 
                     <div style={{
-                      padding: '7px 10px 11px',
-                      color: '#bd91b6',
-                      fontSize: 9,
-                      textAlign: 'center'
+                      padding: '7px 10px 11px', color: '#bd91b6',
+                      fontSize: 9, textAlign: 'center'
                     }}>
                       Conversation de démonstration · Les messages ne sont pas envoyés réellement.
                     </div>
@@ -1664,25 +1694,17 @@ export default function App() {
                   </div>
 
                   <div style={{
-                    ...chatStyles.profileSection,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 11
+                    ...chatStyles.profileSection, display: 'flex',
+                    alignItems: 'center', gap: 11
                   }}>
                     <div style={{
-                      width: 43,
-                      height: 43,
-                      display: 'grid',
-                      placeItems: 'center',
-                      borderRadius: 10,
-                      background: 'linear-gradient(135deg,#ff923f,#f13b83)'
+                      width: 43, height: 43, display: 'grid', placeItems: 'center',
+                      borderRadius: 10, background: 'linear-gradient(135deg,#ff923f,#f13b83)'
                     }}>
                       <Music2 size={22} />
                     </div>
                     <div>
-                      <strong style={{ display: 'block', fontSize: 12 }}>
-                        🎵 Dernier son écouté
-                      </strong>
+                      <strong style={{ display: 'block', fontSize: 12 }}>🎵 Dernier son écouté</strong>
                       <span style={{ color: '#f5c7e2', fontSize: 11 }}>
                         {activeProfile.lastSong} · {activeProfile.lastArtist}
                       </span>
@@ -1712,9 +1734,7 @@ export default function App() {
                     <strong style={{ fontSize: 12 }}>😜 Quelques petites anecdotes</strong>
                     {activeProfile.funFacts.map((fact, index) => (
                       <p key={index} style={{
-                        margin: '9px 0 0',
-                        fontSize: 12,
-                        color: '#f3d8e9'
+                        margin: '9px 0 0', fontSize: 12, color: '#f3d8e9'
                       }}>
                         ✨ {fact}
                       </p>
@@ -1752,10 +1772,9 @@ export default function App() {
                 </div>
               )}
 
-              {!profileOnly && (
+              {!profileOnly && person.id !== 5 && (
                 <>
                   <h3>Tu lui écris quoi ? 💬</h3>
-
                   <div className="message-options">
                     {quickMessages.map(item => (
                       <button
@@ -1767,36 +1786,43 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-
                   <button
                     className="send-message"
                     disabled={!message}
-                    onClick={() => {
-                      notify('Démo : message non envoyé');
-                      closePersonModal();
-                    }}
+                    onClick={() => startConversation(person.id, message)}
                   >
                     <Send size={17} /> Envoyer
                   </button>
                 </>
               )}
 
-              {profileOnly && (
+              {person.id === 5 && (
+                <button className="send-message" onClick={() => {
+                  closePersonModal();
+                  setShowCreate(true);
+                }}>
+                  <Plus size={17} /> Créer une annonce
+                </button>
+              )}
+
+              {profileOnly && person.id !== 5 && (
                 <button
                   className="send-message"
                   onClick={() => {
                     const existing = conversations.find(
                       conversation => conversation.personId === person.id
                     );
-
                     if (existing) {
                       setPerson(null);
                       setProfileOnly(false);
                       setTab('Messages');
                       setActiveConversationId(existing.id);
                     } else {
-                      notify('Cette conversation est une présentation de profil.');
-                      closePersonModal();
+                      setPerson(null);
+                      setProfileOnly(false);
+                      setMessage('On fait connaissance ? ✨');
+                      setPerson(person);
+                      setProfileOnly(false);
                     }
                   }}
                 >
@@ -1820,15 +1846,88 @@ export default function App() {
               <h2>On sort ?</h2>
               <p>Crée une annonce temporaire pour rencontrer des personnes dans la vraie vie.</p>
 
-              <input placeholder="Qu'est-ce qu'on fait ?" />
-              <input placeholder="Dans quel lieu public ?" />
+              <label style={{ display: 'block', marginTop: 14, fontSize: 11, color: '#ffb2d1' }}>
+                Qu'est-ce qu'on fait ?
+              </label>
+              <input
+                value={createMessage}
+                onChange={event => setCreateMessage(event.target.value)}
+                placeholder="Ex. Un verre en terrasse 🍸"
+                maxLength={120}
+              />
 
-              <button className="send-message" onClick={() => {
-                setShowCreate(false);
-                notify('Démo : annonce non publiée');
+              <label style={{ display: 'block', marginTop: 14, fontSize: 11, color: '#ffb2d1' }}>
+                Où veux-tu aller ?
+              </label>
+              <select
+                value={createPlaceId}
+                onChange={event => setCreatePlaceId(event.target.value)}
+                style={{
+                  display: 'block', width: '100%', margin: '12px 0',
+                  padding: 13, color: 'white', background: '#110c19',
+                  border: '1px solid #704581', borderRadius: 11
+                }}
+              >
+                {demoPlaces.map(place => (
+                  <option key={place.id} value={place.id}>
+                    {place.emoji} {place.name} · lieu de démo
+                  </option>
+                ))}
+              </select>
+
+              <label style={{ display: 'block', marginTop: 14, fontSize: 11, color: '#ffb2d1' }}>
+                Combien de temps es-tu disponible ?
+              </label>
+              <select
+                value={createDuration}
+                onChange={event => setCreateDuration(event.target.value)}
+                style={{
+                  display: 'block', width: '100%', margin: '12px 0',
+                  padding: 13, color: 'white', background: '#110c19',
+                  border: '1px solid #704581', borderRadius: 11
+                }}
+              >
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 heure</option>
+              </select>
+
+              <label style={{
+                display: 'flex', alignItems: 'center', gap: 9,
+                margin: '15px 0', color: '#f4d8ec', fontSize: 12
               }}>
-                <Sparkles size={18} /> Créer mon annonce
+                <input
+                  type="checkbox"
+                  checked={createGroup}
+                  onChange={event => setCreateGroup(event.target.checked)}
+                  style={{ width: 17, height: 17, margin: 0 }}
+                />
+                Nous sommes un groupe et cherchons d'autres personnes
+              </label>
+
+              {createGroup && (
+                <>
+                  <label style={{ display: 'block', fontSize: 11, color: '#ffb2d1' }}>
+                    Nombre de personnes dans ton groupe
+                  </label>
+                  <input
+                    type="number"
+                    min="2"
+                    max="20"
+                    value={createCount}
+                    onChange={event => setCreateCount(event.target.value)}
+                    placeholder="2"
+                  />
+                </>
+              )}
+
+              <button className="send-message" onClick={publishListing}>
+                <Sparkles size={18} /> Publier mon annonce
               </button>
+
+              <p style={{ fontSize: 10, color: '#bd91b6', textAlign: 'center' }}>
+                Démonstration locale : l’annonce est visible sur cet appareil uniquement.
+              </p>
             </div>
           </div>
         </div>
