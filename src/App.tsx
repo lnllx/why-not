@@ -243,9 +243,6 @@ function convertOSM(elements: OSMElement[]): Place[] {
   return elements
     .map(item => {
       const tags = item.tags || {};
-
-      // Un node possède ses propres coordonnées GPS.
-      // Un way ou une relation peut n'avoir qu'un centre géométrique approximatif.
       const lat = item.lat ?? item.center?.lat;
       const lon = item.lon ?? item.center?.lon;
 
@@ -284,20 +281,16 @@ function distanceMeters(a: [number, number], b: [number, number]) {
 }
 
 /**
- * IMPORTANT :
- * Les coordonnées des lieux de démonstration ne sont jamais utilisées
- * pour placer une épingle sur la carte.
+ * On garde les lieux et les identifiants de démonstration pour préserver
+ * les bulles et les profils. Si OSM trouve le même établissement à proximité,
+ * ses coordonnées remplacent les coordonnées de démonstration.
  *
- * Un lieu de démonstration n'est conservé que si OpenStreetMap fournit
- * une correspondance de nom à proximité. La position affichée vient alors
- * exclusivement des données OpenStreetMap.
- *
- * Lorsqu'un node existe, il est préféré au centre d'un way ou d'une relation.
+ * Les nodes sont préférés aux centres de ways et de relations.
  */
 function mergePlaces(osm: Place[]): Place[] {
   const used = new Set<string>();
 
-  const verifiedDemo = demoPlaces.flatMap(place => {
+  const demo = demoPlaces.map(place => {
     const candidates = osm
       .filter(other =>
         !used.has(other.id) &&
@@ -305,7 +298,6 @@ function mergePlaces(osm: Place[]): Place[] {
         distanceMeters(other.coords, place.coords) < 400
       )
       .sort((a, b) => {
-        // Préférer les coordonnées d'un node, qui sont un point GPS explicite.
         const priorityA = a.sourceType === 'node' ? 0 : 1;
         const priorityB = b.sourceType === 'node' ? 0 : 1;
 
@@ -317,19 +309,17 @@ function mergePlaces(osm: Place[]): Place[] {
 
     const match = candidates[0];
 
-    // Aucune correspondance fiable : ne pas afficher la position fictive.
-    if (!match) return [];
+    if (!match) return place;
 
     used.add(match.id);
 
-    return [{
+    return {
       ...place,
+      coords: match.coords,
       address: match.address !== 'Adresse non renseignée'
         ? match.address
-        : place.address,
-      coords: match.coords,
-      sourceType: match.sourceType
-    }];
+        : place.address
+    };
   });
 
   const seen = new Set<string>();
@@ -340,7 +330,7 @@ function mergePlaces(osm: Place[]): Place[] {
     return true;
   });
 
-  return [...verifiedDemo, ...others];
+  return [...demo, ...others];
 }
 
 function buildQuery(bounds: maplibregl.LngLatBounds) {
@@ -430,7 +420,6 @@ export default function App() {
   const loadPlaces = async (instance: maplibregl.Map) => {
     if (instance.getZoom() < 12) {
       requestId.current++;
-      setOsmPlaces([]);
       setMapMessage('Zoome davantage sur une ville pour charger les établissements.');
       setLoadingPlaces(false);
       return;
@@ -442,7 +431,6 @@ export default function App() {
 
     if (latSpan > 0.6 || lonSpan > 0.8) {
       requestId.current++;
-      setOsmPlaces([]);
       setMapMessage('Zoome un peu plus pour charger les lieux de ce quartier.');
       setLoadingPlaces(false);
       return;
@@ -514,8 +502,8 @@ export default function App() {
     if (id !== requestId.current) return;
 
     if (elements === null) {
-      // Ne pas conserver les anciennes épingles si la nouvelle recherche échoue.
-      setOsmPlaces([]);
+      // On conserve les dernières données OSM déjà chargées.
+      // Les bulles de démonstration restent également visibles.
       setLoadingPlaces(false);
       setMapMessage(lastError);
       return;
@@ -528,7 +516,7 @@ export default function App() {
     setMapMessage(
       places.length > 0
         ? `${places.length} établissements trouvés dans cette zone.`
-        : 'Aucun établissement nommé trouvé dans cette zone. Essaie un autre quartier.'
+        : 'Aucun établissement nommé trouvé dans cette zone. Les lieux de démonstration restent visibles.'
     );
   };
 
@@ -659,8 +647,7 @@ export default function App() {
 
       const marker = new maplibregl.Marker({
         element: wrap,
-        // Le point GPS correspond au centre de la bulle.
-        anchor: 'center'
+        anchor: 'bottom'
       })
         .setLngLat(place.coords)
         .addTo(instance);
